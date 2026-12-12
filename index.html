@@ -57,15 +57,23 @@
   <!-- 投稿 -->
   <section id="view-upload" class="view" hidden>
     <h1>動画を投稿</h1>
-    <p class="note">動画本体はIPFSなどに置き、ここではメタデータをQL1のレジストリに登録します。PinataのJWTを入れるとブラウザから直接IPFSへ上げられます（JWTはこの端末の中だけに保存されます）。</p>
+    <div id="drop-zone" class="drop-zone">
+      <p>ここに動画ファイルをドロップ<br>またはタップして選択</p>
+      <input id="up-file" type="file" accept="video/*" hidden>
+    </div>
+    <div id="up-preview" hidden>
+      <video id="up-preview-video" controls playsinline style="width:100%;aspect-ratio:16/9;background:#000;border-radius:14px"></video>
+      <p id="up-file-info" class="note"></p>
+    </div>
     <label>タイトル<input id="up-title" type="text" maxlength="120"></label>
-    <label>動画ファイル（任意・Pinata JWTが必要）<input id="up-file" type="file" accept="video/*"></label>
-    <label>Pinata JWT（任意）<input id="up-pinata" type="password" autocomplete="off" placeholder="未入力なら下のURIを直接指定"></label>
-    <label>動画URI（ipfs://CID または https://…）<input id="up-uri" type="text" placeholder="ipfs://bafy…"></label>
-    <label>サムネイルURI（任意）<input id="up-thumb" type="text" placeholder="ipfs://…"></label>
-    <label>長さ（秒）<input id="up-duration" type="number" min="0" value="0"></label>
-    <button id="up-submit" class="primary">レジストリに登録</button>
+    <button id="up-submit" class="primary">アップロードして投稿</button>
     <p id="up-status" class="note"></p>
+    <details>
+      <summary class="note">上級者向け（URI直接指定・自分のPinata）</summary>
+      <label>動画URI（ipfs://CID または https://…）<input id="up-uri" type="text" placeholder="ipfs://bafy…"></label>
+      <label>サムネイルURI（任意）<input id="up-thumb" type="text" placeholder="ipfs://…"></label>
+      <label>Pinata JWT（任意・この端末の中だけに保存）<input id="up-pinata" type="password" autocomplete="off"></label>
+    </details>
   </section>
 
   <!-- チャンネル -->

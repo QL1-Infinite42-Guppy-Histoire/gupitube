@@ -42,3 +42,7 @@ footer { border-top:1px solid var(--line); padding:20px; color:var(--muted); fon
   nav button { padding: 6px 10px; font-size: 13px; }
   main { padding: 14px; }
 }
+.drop-zone { border:2px dashed var(--line); border-radius:14px; padding:36px 16px; text-align:center; color:var(--muted); cursor:pointer; margin-bottom:16px; }
+.drop-zone.drag { border-color:var(--accent); color:var(--accent); }
+details { margin-top:20px; }
+summary { cursor:pointer; }

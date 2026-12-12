@@ -297,6 +297,26 @@ $("claim-btn").addEventListener("click", async () => {
 });
 
 // ---------- upload ----------
+let selectedFile = null;
+let selectedDuration = 0;
+let thumbnailBlob = null;
+
+async function uploadViaRelay(blob, filename) {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = await signer.signMessage(`GupiTube upload\n${account}\n${timestamp}`);
+  const res = await fetch(CFG.uploadRelayUrl.replace(/\/$/, "") + "/upload", {
+    method: "POST",
+    headers: {
+      "content-type": blob.type || "application/octet-stream",
+      "x-account": account, "x-timestamp": String(timestamp),
+      "x-signature": signature, "x-filename": encodeURIComponent(filename),
+    },
+    body: blob,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "アップロード失敗");
+  return data.uri;
+}
 async function uploadToPinata(file, jwt) {
   const form = new FormData();
   form.append("file", file);
@@ -307,33 +327,90 @@ async function uploadToPinata(file, jwt) {
   if (!res.ok) throw new Error(data.error?.details || "Pinataアップロード失敗");
   return "ipfs://" + data.IpfsHash;
 }
+async function uploadBlob(blob, filename) {
+  if (CFG.uploadRelayUrl) return uploadViaRelay(blob, filename);
+  const jwt = $("up-pinata").value.trim();
+  if (jwt) {
+    localStorage.setItem("pinataJwt", jwt);
+    return uploadToPinata(new File([blob], filename, { type: blob.type }), jwt);
+  }
+  throw new Error("アップロード先が未設定です。URIを直接指定するか、Pinata JWTを入れてください");
+}
+
+function onFileSelected(file) {
+  if (!file) return;
+  selectedFile = file;
+  thumbnailBlob = null;
+  if (!$("up-title").value.trim()) {
+    $("up-title").value = file.name.replace(/\.[^.]+$/, "");
+  }
+  const url = URL.createObjectURL(file);
+  const video = $("up-preview-video");
+  video.src = url;
+  $("up-preview").hidden = false;
+  $("up-file-info").textContent = `${file.name}（${(file.size / 1024 / 1024).toFixed(1)}MB）`;
+  video.onloadedmetadata = () => {
+    selectedDuration = Math.round(video.duration || 0);
+    $("up-file-info").textContent += ` / ${selectedDuration}秒`;
+    // Capture a thumbnail frame a little into the video.
+    video.currentTime = Math.min(1, (video.duration || 2) / 2);
+  };
+  video.onseeked = () => {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = Math.round(640 * video.videoHeight / Math.max(1, video.videoWidth));
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => { thumbnailBlob = blob; }, "image/jpeg", 0.8);
+    } catch { /* thumbnail is optional */ }
+    video.onseeked = null;
+  };
+}
+const dropZone = $("drop-zone");
+dropZone.addEventListener("click", () => $("up-file").click());
+dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag"));
+dropZone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropZone.classList.remove("drag");
+  onFileSelected(e.dataTransfer.files[0]);
+});
+$("up-file").addEventListener("change", (e) => onFileSelected(e.target.files[0]));
+
 $("up-submit").addEventListener("click", async () => {
   if (!requireWallet()) return;
   if (!live.registry()) { alert("レジストリがまだデプロイされていません"); return; }
   const status = $("up-status");
+  const btn = $("up-submit");
+  btn.disabled = true;
   try {
-    let uri = $("up-uri").value.trim();
-    const file = $("up-file").files[0];
-    const jwt = $("up-pinata").value.trim();
-    if (file && jwt) {
-      localStorage.setItem("pinataJwt", jwt);
-      status.textContent = "IPFSへアップロード中…";
-      uri = await uploadToPinata(file, jwt);
-      $("up-uri").value = uri;
-    }
-    if (!uri) { alert("動画URIを指定するか、ファイルとPinata JWTを入れてください"); return; }
     await ensureWriteChain();
+    let uri = $("up-uri").value.trim();
+    let thumb = $("up-thumb").value.trim();
+    if (selectedFile) {
+      status.textContent = "動画をアップロード中…（大きいファイルは時間がかかります）";
+      uri = await uploadBlob(selectedFile, selectedFile.name);
+      if (thumbnailBlob && !thumb) {
+        status.textContent = "サムネイルをアップロード中…";
+        thumb = await uploadBlob(thumbnailBlob, "thumbnail.jpg");
+      }
+    }
+    if (!uri) { alert("動画ファイルを選ぶか、URIを指定してください"); return; }
     const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, signer);
-    status.textContent = "レジストリに登録中…";
+    status.textContent = "レジストリに登録中…ウォレットで署名してください";
     const tx = await registry.registerVideo(
-      $("up-title").value.trim(), uri, $("up-thumb").value.trim(),
-      Number($("up-duration").value || 0)
+      $("up-title").value.trim() || "無題", uri, thumb, selectedDuration
     );
     await tx.wait();
-    status.textContent = "登録が完了しました。ホームに表示されます。";
+    status.textContent = "投稿が完了しました。";
+    selectedFile = null;
     await loadVideos();
     showView("home");
-  } catch (e) { status.textContent = e.shortMessage || e.message; }
+  } catch (e) {
+    status.textContent = e.shortMessage || e.message;
+  } finally {
+    btn.disabled = false;
+  }
 });
 $("up-pinata").value = localStorage.getItem("pinataJwt") || "";
 
