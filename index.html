@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GupiTube— QL1の動画プラットフォーム</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="#" data-nav="home">🐟 GupiTube</a>
+  <nav>
+    <button data-nav="home">ホーム</button>
+    <button data-nav="upload">投稿</button>
+    <button data-nav="channel">チャンネル</button>
+    <button data-nav="token">トークン・報酬</button>
+  </nav>
+  <div class="wallet">
+    <span id="guppy-balance" class="balance" hidden></span>
+    <button id="connect" class="primary">ウォレット接続</button>
+  </div>
+</header>
+
+<div id="status-banner" class="banner" hidden></div>
+
+<main>
+  <!-- ホーム -->
+  <section id="view-home" class="view">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="動画を検索">
+      <button id="reload">再読み込み</button>
+    </div>
+    <div id="video-grid" class="grid"></div>
+    <p id="home-note" class="note"></p>
+  </section>
+
+  <!-- 視聴 -->
+  <section id="view-watch" class="view" hidden>
+    <button data-nav="home" class="back">← 一覧へ</button>
+    <div class="player-wrap"><video id="player" controls playsinline></video></div>
+    <h1 id="watch-title"></h1>
+    <div class="watch-meta">
+      <div>
+        <div id="watch-creator" class="creator"></div>
+        <div id="watch-date" class="note"></div>
+      </div>
+      <div class="watch-actions">
+        <span id="watch-reward" class="reward-chip" title="視聴時間に応じて報酬プールから配分されます">視聴報酬: 0 秒</span>
+        <button id="tip-btn">投げ銭</button>
+        <button id="subscribe-btn">月額購読</button>
+        <button id="claim-btn">報酬を受け取る</button>
+      </div>
+    </div>
+    <p class="note">投げ銭は手数料ゼロでクリエイターへ直接届きます。購読は手数料5%（半分はバーン、半分は報酬プールへ還流）です。視聴報酬は1日の予算を視聴時間で分ける形で、固定額の約束ではありません。</p>
+  </section>
+
+  <!-- 投稿 -->
+  <section id="view-upload" class="view" hidden>
+    <h1>動画を投稿</h1>
+    <p class="note">動画本体はIPFSなどに置き、ここではメタデータをQL1のレジストリに登録します。PinataのJWTを入れるとブラウザから直接IPFSへ上げられます（JWTはこの端末の中だけに保存されます）。</p>
+    <label>タイトル<input id="up-title" type="text" maxlength="120"></label>
+    <label>動画ファイル（任意・Pinata JWTが必要）<input id="up-file" type="file" accept="video/*"></label>
+    <label>Pinata JWT（任意）<input id="up-pinata" type="password" autocomplete="off" placeholder="未入力なら下のURIを直接指定"></label>
+    <label>動画URI（ipfs://CID または https://…）<input id="up-uri" type="text" placeholder="ipfs://bafy…"></label>
+    <label>サムネイルURI（任意）<input id="up-thumb" type="text" placeholder="ipfs://…"></label>
+    <label>長さ（秒）<input id="up-duration" type="number" min="0" value="0"></label>
+    <button id="up-submit" class="primary">レジストリに登録</button>
+    <p id="up-status" class="note"></p>
+  </section>
+
+  <!-- チャンネル -->
+  <section id="view-channel" class="view" hidden>
+    <h1>マイチャンネル</h1>
+    <h2>GupiName</h2>
+    <p class="note">名前はGUPPYを報酬プールへ入れることで取得できます（支払いは視聴報酬の原資になります。返金はありません）。GupiName保有が視聴報酬の条件です。価格は文字数で決まります：3文字50,000／4文字10,000／5文字2,500／6〜8文字1,000／9文字以上500 GUPPY。</p>
+    <p id="gn-current" class="note"></p>
+    <label>取得したい名前（英小文字・数字・_、3〜20文字）<input id="gn-name" type="text" maxlength="20" placeholder="gupi"></label>
+    <button id="gn-check">空きと価格を確認</button>
+    <button id="gn-claim" class="primary">GupiNameを取得</button>
+    <p id="gn-status" class="note"></p>
+    <label>チャンネル名<input id="ch-name" type="text" maxlength="60"></label>
+    <label>アイコンURI<input id="ch-avatar" type="text" placeholder="ipfs://…"></label>
+    <button id="ch-save" class="primary">チャンネルを保存</button>
+    <h2>月額購読の価格</h2>
+    <label>月額（GUPPY）<input id="ch-price" type="number" min="0" step="any"></label>
+    <button id="ch-price-save" class="primary">価格を設定</button>
+    <h2>自分の動画</h2>
+    <div id="my-videos" class="grid"></div>
+    <p id="ch-status" class="note"></p>
+  </section>
+
+  <!-- トークン・報酬 -->
+  <section id="view-token" class="view" hidden>
+    <h1>GUPPYトークンと報酬設計</h1>
+    <div id="token-live" class="cards"></div>
+    <h2>配布内訳（総供給42,000,000枚・固定）</h2>
+    <ul class="alloc">
+      <li>報酬プール 40%（16,800,000枚）— 1日あたり残りの0.05%まで放出</li>
+      <li>コミュニティ配布 20%（8,400,000枚）</li>
+      <li>流動性（GUPPY/WQOM）20%（8,400,000枚）</li>
+      <li>開発 10%（4,200,000枚）</li>
+      <li>配信ノード報酬 10%（4,200,000枚）</li>
+    </ul>
+    <p class="note">新規発行はありません。報酬はプールからの放出と、購読手数料などの還流でまかないます。価格や利回りの約束はありません。キュレーションのステーク（v2）と配信ノード（v3）は未実装です。</p>
+    <h2>プールの持ち具合（試算）</h2>
+    <label>1日の還流額（GUPPY）<input id="sim-recycle" type="number" min="0" value="0"></label>
+    <p id="sim-result" class="note"></p>
+  </section>
+</main>
+
+<footer>
+  <p>GupiTubeはコミュニティによる開発の非公式プロジェクトです。QL1チェーン上で動きます。</p>
+</footer>
+
+<script src="vendor/ethers.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

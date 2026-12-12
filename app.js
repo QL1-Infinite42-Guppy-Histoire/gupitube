@@ -1,0 +1,479 @@
+"use strict";
+const CFG = window.GUPPYTUBE_CONFIG;
+const $ = (id) => document.getElementById(id);
+const ZERO = "0x0000000000000000000000000000000000000000";
+
+const TOKEN_ABI = [
+  "function balanceOf(address) view returns (uint256)",
+  "function transfer(address,uint256) returns (bool)",
+  "function approve(address,uint256) returns (bool)",
+  "function allowance(address,address) view returns (uint256)",
+  "function totalSupply() view returns (uint256)",
+];
+const REGISTRY_ABI = [
+  "function videoCount() view returns (uint256)",
+  "function getVideos(uint256,uint256) view returns (tuple(address creator,string title,string contentURI,string thumbnailURI,uint32 durationSec,uint64 createdAt,bool hidden)[] page, uint256[] ids)",
+  "function getVideo(uint256) view returns (tuple(address creator,string title,string contentURI,string thumbnailURI,uint32 durationSec,uint64 createdAt,bool hidden))",
+  "function registerVideo(string,string,string,uint32) returns (uint256)",
+  "function setChannel(string,string)",
+  "function channels(address) view returns (string,string)",
+  "function creatorVideoIds(address) view returns (uint256[])",
+  "function setHidden(uint256,bool)",
+];
+const POOL_ABI = [
+  "function previewBudget() view returns (uint256)",
+  "function currentEpoch() view returns (uint256)",
+  "function epochClaimed(uint256) view returns (uint256)",
+  "function claim(address,uint256,uint256,uint256,bytes)",
+];
+const GUPINAME_ABI = [
+  "function isAvailable(string) view returns (bool)",
+  "function priceForLength(uint256) view returns (uint256)",
+  "function claim(string)",
+  "function hasName(address) view returns (bool)",
+  "function primaryName(address) view returns (string)",
+];
+const SUBS_ABI = [
+  "function priceOf(address) view returns (uint256)",
+  "function setPrice(uint256)",
+  "function subscribe(address,uint256)",
+  "function isSubscribed(address,address) view returns (bool)",
+  "function expiryOf(address,address) view returns (uint256)",
+];
+
+const SAMPLE_VIDEOS = [
+  { id: "sample1", title: "（サンプル）GupiTubeへようこそ", creator: ZERO, contentURI: "", thumbnailURI: "", durationSec: 0, createdAt: 0, hidden: false, sample: true },
+  { id: "sample2", title: "（サンプル）トークン発行後に実データへ切り替わります", creator: ZERO, contentURI: "", thumbnailURI: "", durationSec: 0, createdAt: 0, hidden: false, sample: true },
+];
+
+let provider = null;       // ethers BrowserProvider (wallet)
+let signer = null;
+let account = null;
+let readProvider = new ethers.JsonRpcProvider(CFG.rpcUrl);
+let videos = [];
+let currentVideo = null;
+let watchSeconds = 0;
+let watchTimer = null;
+
+const live = {
+  token: () => !!CFG.contracts.token,
+  registry: () => !!CFG.contracts.registry,
+  pool: () => !!CFG.contracts.rewardPool,
+  subs: () => !!CFG.contracts.subscriptions,
+  gupiName: () => !!CFG.contracts.gupiName,
+};
+
+function resolveURI(uri) {
+  // On-chain URIs are attacker-controlled: only allow ipfs:// and https://.
+  if (!uri || typeof uri !== "string") return "";
+  if (uri.startsWith("ipfs://")) return CFG.ipfsGateway + uri.slice(7);
+  if (uri.startsWith("https://")) return uri;
+  return "";
+}
+function shortAddr(a) { return a ? a.slice(0, 6) + "…" + a.slice(-4) : ""; }
+function fmtGuppy(wei) {
+  const n = Number(ethers.formatEther(wei));
+  return n.toLocaleString("ja-JP", { maximumFractionDigits: 4 }) + " GUPPY";
+}
+function banner(msg) {
+  const b = $("status-banner");
+  if (!msg) { b.hidden = true; return; }
+  b.hidden = false; b.textContent = msg;
+}
+function showView(name) {
+  for (const v of ["home", "watch", "upload", "channel", "token"]) {
+    $("view-" + v).hidden = v !== name;
+  }
+  if (name !== "watch") stopWatchTimer();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("[data-nav]").forEach((el) =>
+  el.addEventListener("click", (e) => { e.preventDefault(); showView(el.dataset.nav); })
+);
+
+// ---------- wallet ----------
+async function ensureChain() {
+  const hex = "0x" + CFG.chainId.toString(16);
+  try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
+  } catch (e) {
+    if (e.code === 4902) {
+      await window.ethereum.request({
+        method: "wallet_addEthereumChain",
+        params: [{
+          chainId: hex, chainName: CFG.chainName,
+          nativeCurrency: { name: CFG.nativeSymbol, symbol: CFG.nativeSymbol, decimals: 18 },
+          rpcUrls: [CFG.rpcUrl], blockExplorerUrls: [CFG.explorerUrl],
+        }],
+      });
+    } else throw e;
+  }
+}
+async function connect() {
+  if (!window.ethereum) { alert("MetaMaskなどのウォレットが見つかりません"); return; }
+  await ensureChain();
+  provider = new ethers.BrowserProvider(window.ethereum);
+  signer = await provider.getSigner();
+  account = await signer.getAddress();
+  $("connect").textContent = shortAddr(account);
+  await refreshBalance();
+  await loadChannel();
+  await loadGupiName();
+}
+$("connect").addEventListener("click", () => connect().catch((e) => alert(e.message)));
+if (window.ethereum) {
+  window.ethereum.on("accountsChanged", () => location.reload());
+  window.ethereum.on("chainChanged", () => location.reload());
+}
+async function refreshBalance() {
+  const el = $("guppy-balance");
+  if (!account || !live.token()) { el.hidden = true; return; }
+  const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, readProvider);
+  el.textContent = fmtGuppy(await token.balanceOf(account));
+  el.hidden = false;
+}
+async function ensureWriteChain() {
+  // Guard against the user switching networks after connecting.
+  const net = await provider.getNetwork();
+  if (Number(net.chainId) !== CFG.chainId) await ensureChain();
+}
+function requireWallet() {
+  if (!signer) { alert("先にウォレットを接続してください"); return false; }
+  return true;
+}
+function requireToken() {
+  if (!live.token()) { alert("GUPPYトークンはまだ発行されていません"); return false; }
+  return true;
+}
+
+// ---------- home / video list ----------
+async function loadVideos() {
+  if (!live.registry()) {
+    videos = SAMPLE_VIDEOS;
+    $("home-note").textContent = "レジストリ未デプロイのためサンプル表示です。config.jsにアドレスを設定すると実データに切り替わります。";
+  } else {
+    const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, readProvider);
+    const [page, ids] = await registry.getVideos(0, 60);
+    videos = page.map((v, i) => ({
+      id: ids[i].toString(), title: v.title, creator: v.creator,
+      contentURI: v.contentURI, thumbnailURI: v.thumbnailURI,
+      durationSec: Number(v.durationSec), createdAt: Number(v.createdAt), hidden: v.hidden,
+    })).filter((v) => !v.hidden);
+    $("home-note").textContent = videos.length ? "" : "まだ動画がありません。最初の投稿をどうぞ。";
+  }
+  renderGrid($("video-grid"), videos);
+}
+function renderGrid(el, list) {
+  const q = ($("search").value || "").toLowerCase();
+  el.innerHTML = "";
+  for (const v of list) {
+    if (q && !v.title.toLowerCase().includes(q)) continue;
+    const card = document.createElement("div");
+    card.className = "card";
+    const thumbDiv = document.createElement("div");
+    thumbDiv.className = "thumb";
+    const thumbUrl = resolveURI(v.thumbnailURI);
+    if (thumbUrl) {
+      const img = document.createElement("img");
+      img.src = thumbUrl; img.alt = ""; img.loading = "lazy";
+      thumbDiv.appendChild(img);
+    } else {
+      thumbDiv.textContent = "🐟";
+    }
+    const body = document.createElement("div");
+    body.className = "body";
+    const title = document.createElement("div");
+    title.className = "title";
+    title.textContent = v.title;
+    const meta = document.createElement("div");
+    meta.className = "note";
+    meta.textContent = v.sample ? "サンプル" : shortAddr(v.creator);
+    body.append(title, meta);
+    card.append(thumbDiv, body);
+    card.addEventListener("click", () => openWatch(v));
+    el.appendChild(card);
+  }
+}
+$("search").addEventListener("input", () => renderGrid($("video-grid"), videos));
+$("reload").addEventListener("click", () => loadVideos().catch((e) => banner(e.message)));
+
+// ---------- watch ----------
+function openWatch(v) {
+  currentVideo = v;
+  watchSeconds = 0;
+  $("watch-title").textContent = v.title;
+  $("watch-creator").textContent = v.sample ? "サンプル動画" : "クリエイター: " + shortAddr(v.creator);
+  $("watch-date").textContent = v.createdAt ? new Date(v.createdAt * 1000).toLocaleString("ja-JP") : "";
+  const player = $("player");
+  player.src = v.contentURI ? resolveURI(v.contentURI) : "";
+  updateRewardChip();
+  updateWatchButtons();
+  showView("watch");
+  player.onplay = startWatchTimer;
+  player.onpause = stopWatchTimer;
+  player.onended = stopWatchTimer;
+}
+function startWatchTimer() {
+  if (watchTimer) return;
+  watchTimer = setInterval(() => { watchSeconds++; updateRewardChip(); }, 1000);
+}
+function stopWatchTimer() {
+  if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+}
+function updateRewardChip() {
+  $("watch-reward").textContent = `視聴報酬: ${watchSeconds} 秒`;
+}
+function updateWatchButtons() {
+  const sample = !currentVideo || currentVideo.sample;
+  $("tip-btn").disabled = sample || !live.token();
+  $("subscribe-btn").disabled = sample || !live.token() || !live.subs();
+  $("claim-btn").disabled = sample || !live.pool() || !CFG.rewardSignerUrl;
+  $("tip-btn").title = live.token() ? "" : "トークン未発行";
+  $("claim-btn").title = CFG.rewardSignerUrl ? "" : "報酬署名サービス未設定";
+}
+
+$("tip-btn").addEventListener("click", async () => {
+  if (!requireWallet() || !requireToken() || !currentVideo) return;
+  const input = prompt("投げ銭するGUPPYの量", "10");
+  if (!input) return;
+  try {
+    await ensureWriteChain();
+    const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, signer);
+    const tx = await token.transfer(currentVideo.creator, ethers.parseEther(input));
+    banner("投げ銭を送信中… " + tx.hash);
+    await tx.wait();
+    banner("投げ銭が完了しました。手数料ゼロで届いています。");
+    refreshBalance();
+  } catch (e) { alert(e.shortMessage || e.message); }
+});
+
+$("subscribe-btn").addEventListener("click", async () => {
+  if (!requireWallet() || !requireToken() || !currentVideo) return;
+  try {
+    await ensureWriteChain();
+    const subs = new ethers.Contract(CFG.contracts.subscriptions, SUBS_ABI, readProvider);
+    const price = await subs.priceOf(currentVideo.creator);
+    if (price === 0n) { alert("このクリエイターは購読価格を設定していません"); return; }
+    const months = Number(prompt(`月額 ${fmtGuppy(price)}。何か月購読しますか（1〜12）`, "1"));
+    if (!months || months < 1 || months > 12) return;
+    const total = price * BigInt(months);
+    const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, signer);
+    const allowance = await token.allowance(account, CFG.contracts.subscriptions);
+    if (allowance < total) {
+      banner("購読の承認を送信中…");
+      await (await token.approve(CFG.contracts.subscriptions, total)).wait();
+    }
+    const subsW = new ethers.Contract(CFG.contracts.subscriptions, SUBS_ABI, signer);
+    const tx = await subsW.subscribe(currentVideo.creator, months);
+    banner("購読を送信中… " + tx.hash);
+    await tx.wait();
+    banner("購読が完了しました。");
+    refreshBalance();
+  } catch (e) { alert(e.shortMessage || e.message); }
+});
+
+$("claim-btn").addEventListener("click", async () => {
+  if (!requireWallet() || !currentVideo) return;
+  if (watchSeconds < 10) { alert("もう少し視聴してから受け取ってください（10秒以上）"); return; }
+  try {
+    await ensureWriteChain();
+    banner("報酬の署名を取得中…");
+    const timestamp = Math.floor(Date.now() / 1000);
+    const message = `GupiTube voucher request\n${account}\n${watchSeconds}\n${timestamp}`;
+    const authSignature = await signer.signMessage(message);
+    const res = await fetch(CFG.rewardSignerUrl.replace(/\/$/, "") + "/voucher", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ account, watchSeconds, videoId: currentVideo.id, timestamp, authSignature }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "署名サービスエラー");
+    const pool = new ethers.Contract(CFG.contracts.rewardPool, POOL_ABI, signer);
+    const tx = await pool.claim(data.account, data.amount, data.epoch, data.nonce, data.signature);
+    banner("報酬請求を送信中… " + tx.hash);
+    await tx.wait();
+    banner(`報酬 ${fmtGuppy(BigInt(data.amount))} を受け取りました。`);
+    watchSeconds = 0; updateRewardChip(); refreshBalance();
+  } catch (e) { alert(e.shortMessage || e.message); banner(""); }
+});
+
+// ---------- upload ----------
+async function uploadToPinata(file, jwt) {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch("https://api.pinata.cloud/pinning/pinFileToIPFS", {
+    method: "POST", headers: { Authorization: "Bearer " + jwt }, body: form,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error?.details || "Pinataアップロード失敗");
+  return "ipfs://" + data.IpfsHash;
+}
+$("up-submit").addEventListener("click", async () => {
+  if (!requireWallet()) return;
+  if (!live.registry()) { alert("レジストリがまだデプロイされていません"); return; }
+  const status = $("up-status");
+  try {
+    let uri = $("up-uri").value.trim();
+    const file = $("up-file").files[0];
+    const jwt = $("up-pinata").value.trim();
+    if (file && jwt) {
+      localStorage.setItem("pinataJwt", jwt);
+      status.textContent = "IPFSへアップロード中…";
+      uri = await uploadToPinata(file, jwt);
+      $("up-uri").value = uri;
+    }
+    if (!uri) { alert("動画URIを指定するか、ファイルとPinata JWTを入れてください"); return; }
+    await ensureWriteChain();
+    const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, signer);
+    status.textContent = "レジストリに登録中…";
+    const tx = await registry.registerVideo(
+      $("up-title").value.trim(), uri, $("up-thumb").value.trim(),
+      Number($("up-duration").value || 0)
+    );
+    await tx.wait();
+    status.textContent = "登録が完了しました。ホームに表示されます。";
+    await loadVideos();
+    showView("home");
+  } catch (e) { status.textContent = e.shortMessage || e.message; }
+});
+$("up-pinata").value = localStorage.getItem("pinataJwt") || "";
+
+// ---------- channel ----------
+async function loadChannel() {
+  if (!account || !live.registry()) return;
+  try {
+    const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, readProvider);
+    const [name, avatar] = await registry.channels(account);
+    $("ch-name").value = name; $("ch-avatar").value = avatar;
+    if (live.subs()) {
+      const subs = new ethers.Contract(CFG.contracts.subscriptions, SUBS_ABI, readProvider);
+      const price = await subs.priceOf(account);
+      if (price > 0n) $("ch-price").value = ethers.formatEther(price);
+    }
+    const ids = await registry.creatorVideoIds(account);
+    const mine = [];
+    for (const id of ids) {
+      const v = await registry.getVideo(id);
+      mine.push({ id: id.toString(), title: v.title, creator: v.creator, contentURI: v.contentURI, thumbnailURI: v.thumbnailURI, durationSec: Number(v.durationSec), createdAt: Number(v.createdAt), hidden: v.hidden });
+    }
+    renderGrid($("my-videos"), mine.reverse());
+  } catch (e) { $("ch-status").textContent = e.message; }
+}
+$("ch-save").addEventListener("click", async () => {
+  if (!requireWallet() || !live.registry()) { alert("レジストリ未デプロイです"); return; }
+  try {
+    await ensureWriteChain();
+    const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, signer);
+    await (await registry.setChannel($("ch-name").value.trim(), $("ch-avatar").value.trim())).wait();
+    $("ch-status").textContent = "チャンネルを保存しました。";
+  } catch (e) { alert(e.shortMessage || e.message); }
+});
+$("ch-price-save").addEventListener("click", async () => {
+  if (!requireWallet() || !live.subs()) { alert("購読コントラクト未デプロイです"); return; }
+  try {
+    await ensureWriteChain();
+    const subs = new ethers.Contract(CFG.contracts.subscriptions, SUBS_ABI, signer);
+    await (await subs.setPrice(ethers.parseEther($("ch-price").value || "0"))).wait();
+    $("ch-status").textContent = "購読価格を設定しました。";
+  } catch (e) { alert(e.shortMessage || e.message); }
+});
+
+// ---------- GupiName ----------
+async function loadGupiName() {
+  const el = $("gn-current");
+  if (!live.gupiName()) { el.textContent = "GupiNameはまだデプロイされていません。"; return; }
+  if (!account) { el.textContent = "ウォレット接続で保有状況を表示します。"; return; }
+  const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+  const primary = await gn.primaryName(account);
+  el.textContent = primary ? `あなたのGupiName: @${primary}` : "GupiName未取得です。視聴報酬には取得が必要です。";
+}
+$("gn-check").addEventListener("click", async () => {
+  const name = $("gn-name").value.trim();
+  if (!live.gupiName()) { alert("GupiName未デプロイです"); return; }
+  try {
+    const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+    const available = await gn.isAvailable(name);
+    const price = await gn.priceForLength(name.length);
+    $("gn-status").textContent = available
+      ? `@${name} は取得できます。価格 ${fmtGuppy(price)}（報酬プールへ入ります）`
+      : `@${name} は取得できません（使用中か、文字種・長さが不正です）`;
+  } catch (e) { $("gn-status").textContent = e.message; }
+});
+$("gn-claim").addEventListener("click", async () => {
+  if (!requireWallet() || !requireToken() || !live.gupiName()) { alert("GupiName未デプロイです"); return; }
+  const name = $("gn-name").value.trim();
+  try {
+    await ensureWriteChain();
+    const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+    if (!(await gn.isAvailable(name))) { alert("その名前は取得できません"); return; }
+    const price = await gn.priceForLength(name.length);
+    if (!confirm(`@${name} を ${fmtGuppy(price)} で取得します。支払いは報酬プールへ入り、返金はありません。`)) return;
+    const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, signer);
+    const allowance = await token.allowance(account, CFG.contracts.gupiName);
+    if (allowance < price) {
+      $("gn-status").textContent = "承認を送信中…";
+      await (await token.approve(CFG.contracts.gupiName, price)).wait();
+    }
+    const gnW = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, signer);
+    const tx = await gnW.claim(name);
+    $("gn-status").textContent = "取得を送信中… " + tx.hash;
+    await tx.wait();
+    $("gn-status").textContent = `@${name} を取得しました。`;
+    await loadGupiName(); refreshBalance();
+  } catch (e) { alert(e.shortMessage || e.message); }
+});
+
+// ---------- token page ----------
+async function loadTokenPage() {
+  const el = $("token-live");
+  const cards = [];
+  if (live.token()) {
+    const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, readProvider);
+    cards.push(["総供給", fmtGuppy(await token.totalSupply())]);
+    cards.push(["トークン", shortAddr(CFG.contracts.token)]);
+  } else {
+    cards.push(["トークン", "未発行"]);
+  }
+  if (live.pool() && live.token()) {
+    const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, readProvider);
+    const pool = new ethers.Contract(CFG.contracts.rewardPool, POOL_ABI, readProvider);
+    const balance = await token.balanceOf(CFG.contracts.rewardPool);
+    const budget = await pool.previewBudget();
+    const epoch = await pool.currentEpoch();
+    const claimed = await pool.epochClaimed(epoch);
+    cards.push(["報酬プール残高", fmtGuppy(balance)]);
+    cards.push(["今日の放出上限", fmtGuppy(budget)]);
+    cards.push(["今日の請求済み", fmtGuppy(claimed)]);
+    runSimulator(Number(ethers.formatEther(balance)));
+  } else {
+    cards.push(["報酬プール", "未デプロイ"]);
+    runSimulator(16_800_000);
+  }
+  el.innerHTML = cards.map(([k, v]) => `<div class="stat"><div class="note">${k}</div><div class="v">${v}</div></div>`).join("");
+}
+function runSimulator(poolStart) {
+  const recycle = Number($("sim-recycle").value || 0);
+  let pool = poolStart, paid = 0;
+  for (let day = 0; day < 3650; day++) {
+    const release = pool * 0.0005;
+    paid += release;
+    pool = pool - release + recycle;
+  }
+  $("sim-result").textContent =
+    `プール開始 ${poolStart.toLocaleString()} GUPPY、1日の還流 ${recycle.toLocaleString()} GUPPY の場合、` +
+    `10年で放出合計 約${Math.round(paid).toLocaleString()} GUPPY、10年後の残り 約${Math.round(pool).toLocaleString()} GUPPY。` +
+    `放出は残高の0.05%なので、還流ゼロでもプールが尽きることはありません。`;
+}
+$("sim-recycle").addEventListener("input", () => loadTokenPage().catch(() => {}));
+
+// ---------- init ----------
+(function init() {
+  const missing = [];
+  if (!live.token()) missing.push("GUPPYトークン未発行");
+  if (!live.registry()) missing.push("動画レジストリ未デプロイ");
+  if (!live.pool()) missing.push("報酬プール未デプロイ");
+  if (!CFG.rewardSignerUrl) missing.push("報酬署名サービス未設定");
+  if (missing.length) banner("現在の状態: " + missing.join(" / ") + "。発行後にconfig.jsへアドレスを設定すると有効化されます。");
+  loadVideos().catch((e) => banner("動画一覧の取得に失敗: " + e.message));
+  loadTokenPage().catch(() => {});
+  loadGupiName().catch(() => {});
+})();
