@@ -22,4 +22,12 @@ window.GUPPYTUBE_CONFIG = {
   // URI or use their own Pinata JWT instead.
   uploadRelayUrl: "",
   ipfsGateway: "https://ipfs.io/ipfs/",
+  // Fallback gateways: if one gateway blocks or dies, playback retries
+  // the next. The CID is the address; any gateway can serve it.
+  ipfsGateways: [
+    "https://ipfs.io/ipfs/",
+    "https://dweb.link/ipfs/",
+    "https://gateway.pinata.cloud/ipfs/",
+    "https://w3s.link/ipfs/",
+  ],
 };

@@ -206,6 +206,17 @@ function openWatch(v) {
   $("watch-date").textContent = v.createdAt ? new Date(v.createdAt * 1000).toLocaleString("ja-JP") : "";
   const player = $("player");
   player.src = v.contentURI ? resolveURI(v.contentURI) : "";
+  // Censorship/failure resistance: on playback error, rotate IPFS gateways.
+  let gatewayIdx = 0;
+  player.onerror = () => {
+    if (!v.contentURI || !v.contentURI.startsWith("ipfs://")) return;
+    const gateways = CFG.ipfsGateways || [CFG.ipfsGateway];
+    gatewayIdx += 1;
+    if (gatewayIdx < gateways.length) {
+      player.src = gateways[gatewayIdx] + v.contentURI.slice(7);
+      player.play().catch(() => {});
+    }
+  };
   updateRewardChip();
   updateWatchButtons();
   showView("watch");
