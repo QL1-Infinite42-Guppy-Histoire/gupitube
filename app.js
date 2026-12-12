@@ -147,10 +147,47 @@ function requireToken() {
 }
 
 // ---------- home / video list ----------
+// Local trial posts (IndexedDB): lets creators test the upload flow
+// before the registry is deployed. Stored only on this device.
+function idb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("gupitube", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("localVideos", { keyPath: "id", autoIncrement: true });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function saveLocalVideo(record) {
+  const db = await idb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("localVideos", "readwrite");
+    tx.objectStore("localVideos").add(record);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function loadLocalVideos() {
+  try {
+    const db = await idb();
+    const rows = await new Promise((resolve, reject) => {
+      const req = db.transaction("localVideos").objectStore("localVideos").getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return rows.reverse().map((r) => ({
+      id: "local-" + r.id, creator: account || "", title: r.title,
+      contentURI: URL.createObjectURL(r.file),
+      thumbnailURI: r.thumb ? URL.createObjectURL(r.thumb) : "",
+      durationSec: r.durationSec, local: true,
+    }));
+  } catch { return []; }
+}
+
 async function loadVideos() {
   if (!live.registry()) {
-    videos = SAMPLE_VIDEOS;
-    $("home-note").textContent = "レジストリ未デプロイのためサンプル表示です。config.jsにアドレスを設定すると実データに切り替わります。";
+    const local = await loadLocalVideos();
+    videos = [...local, ...SAMPLE_VIDEOS];
+    $("home-note").textContent = "レジストリ未デプロイのため、お試し投稿（この端末）とサンプル表示です。";
   } else {
     const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, readProvider);
     const [page, ids] = await registry.getVideos(0, 60);
@@ -187,7 +224,7 @@ function renderGrid(el, list) {
     title.textContent = v.title;
     const meta = document.createElement("div");
     meta.className = "note";
-    meta.textContent = v.sample ? "サンプル" : shortAddr(v.creator);
+    meta.textContent = v.sample ? "サンプル" : v.local ? "お試し（この端末）" : shortAddr(v.creator);
     body.append(title, meta);
     card.append(thumbDiv, body);
     card.addEventListener("click", () => openWatch(v));
@@ -389,9 +426,21 @@ dropZone.addEventListener("drop", (e) => {
 $("up-file").addEventListener("change", (e) => onFileSelected(e.target.files[0]));
 
 $("up-submit").addEventListener("click", async () => {
-  if (!requireWallet()) return;
-  if (!live.registry()) { alert("レジストリがまだデプロイされていません"); return; }
+  if (live.registry() && !requireWallet()) return;
   const status = $("up-status");
+  if (!live.registry()) {
+    // Pre-issuance trial mode: save on this device so the flow can be tested.
+    if (!selectedFile) { alert("動画ファイルを選んでください"); return; }
+    await saveLocalVideo({
+      title: $("up-title").value.trim() || "無題",
+      file: selectedFile, thumb: thumbnailBlob, durationSec: selectedDuration,
+    });
+    status.textContent = "お試し投稿をこの端末に保存しました（公開はレジストリ発行後）。";
+    selectedFile = null;
+    await loadVideos();
+    showView("home");
+    return;
+  }
   const btn = $("up-submit");
   btn.disabled = true;
   try {
