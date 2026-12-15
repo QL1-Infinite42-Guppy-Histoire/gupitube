@@ -20,9 +20,9 @@ document.getElementById("go").onclick=async()=>{
     await window.ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x2fe"}]});
     const provider=new ethers.BrowserProvider(window.ethereum);
     const signer=await provider.getSigner();
-    const pool=new ethers.Contract(POOL,["function setSigner(address)","function signer() view returns (address)"],signer);
+    const pool=new ethers.Contract(POOL,["function rotateSigner(address)","function signer() view returns (address)"],signer);
     log("現在の署名者: "+await pool.signer());
-    const tx=await pool.setSigner(NEW_SIGNER);
+    const tx=await pool.rotateSigner(NEW_SIGNER);
     log("送信中: "+tx.hash);
     await tx.wait();
     log("完了。新しい署名者: "+await pool.signer());
