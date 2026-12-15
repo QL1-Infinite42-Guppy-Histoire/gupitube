@@ -608,7 +608,7 @@ $("gn-check").addEventListener("click", async () => {
     const available = await gn.isAvailable(name);
     const price = await gn.priceForLength(name.length);
     $("gn-status").textContent = available
-      ? `@${name} は取得できます。価格 ${fmtGuppy(price)}（報酬プールへ入ります）`
+      ? `@${name} は取得できます。価格 ${fmtGuppy(price)}（全額バーン）`
       : `@${name} は取得できません（使用中か、文字種・長さが不正です）`;
   } catch (e) { $("gn-status").textContent = e.message; }
 });
