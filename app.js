@@ -136,6 +136,7 @@ async function connect() {
   signer = await provider.getSigner();
   account = await signer.getAddress();
   paintConnected();
+  showToast("接続しました ● " + shortAddr(account));
   await refreshBalance();
   await loadChannel();
   await loadGupiName();
@@ -150,6 +151,9 @@ function disconnect() {
   $("disconnect-modal").hidden = true;
 }
 $("connect").addEventListener("click", () => {
+  // Close the mobile drawer so wallet prompts are not dimmed.
+  document.querySelector("header nav").classList.remove("open");
+  $("drawer-backdrop").hidden = true;
   if (account) {
     $("disconnect-addr").textContent = shortAddr(account) + " の接続をこのサイトから解除します。";
     $("disconnect-modal").hidden = false;
@@ -701,3 +705,16 @@ $("sim-recycle").addEventListener("input", () => loadTokenPage().catch(() => {})
   mq.addEventListener("change", () => { place(); closeDrawer(); });
   place();
 })();
+
+function showToast(msg) {
+  let t = $("toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), 3000);
+}
