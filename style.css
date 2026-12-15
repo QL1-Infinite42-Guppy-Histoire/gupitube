@@ -255,3 +255,8 @@ button.danger:hover { background: var(--accent-dark); }
 .channel-head h1 { margin: 0 0 2px; }
 .channel-settings { margin-top: 28px; }
 .channel-settings summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
+
+.owned-names { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.owned-row { display: flex; align-items: center; gap: 14px; }
+.owned-row img { width: 56px; height: 56px; border-radius: 12px; }
+.owned-row span { font-weight: 700; }

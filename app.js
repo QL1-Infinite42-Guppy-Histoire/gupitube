@@ -37,6 +37,8 @@ const GUPINAME_ABI = [
   "function deposit(string,uint256)",
   "function withdraw(string,uint256)",
   "function depositOf(string) view returns (uint256)",
+  "function setPrimary(string)",
+  "function ownerOf(uint256) view returns (address)",
 ];
 const SUBS_ABI = [
   "function priceOf(address) view returns (uint256)",
@@ -92,6 +94,7 @@ function showView(name) {
     $("view-" + v).hidden = v !== name;
   }
   if (name !== "watch") stopWatchTimer();
+  if (name === "name") loadOwnedNames().catch(() => {});
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("[data-nav]").forEach((el) =>
@@ -770,6 +773,57 @@ function runSimulator(poolStart) {
     `放出は残高の0.05%なので、還流ゼロでもプールが尽きることはありません。`;
 }
 $("sim-recycle").addEventListener("input", () => loadTokenPage().catch(() => {}));
+
+async function loadOwnedNames() {
+  const box = $("gn-owned");
+  if (!box) return;
+  box.replaceChildren();
+  if (!account || !live.gupiName()) { box.textContent = "接続すると保有名前が表示されます。"; return; }
+  try {
+    const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+    const primary = await gn.primaryName(account);
+    const transferTopic = ethers.id("Transfer(address,address,uint256)");
+    const toTopic = ethers.zeroPadValue(account, 32);
+    const logs = await readProvider.getLogs({
+      address: CFG.contracts.gupiName, topics: [transferTopic, null, toTopic], fromBlock: 0,
+    });
+    const ids = [...new Set(logs.map((l) => l.topics[3]))];
+    let shown = 0;
+    for (const idHex of ids) {
+      const tokenId = BigInt(idHex);
+      let owner;
+      try { owner = await gn.ownerOf(tokenId); } catch { continue; }
+      if (owner.toLowerCase() !== account.toLowerCase()) continue;
+      const uri = await gn.tokenURI(tokenId);
+      const meta = JSON.parse(atob(uri.split(",")[1]));
+      const name = meta.name.replace(/^@/, "");
+      const row = document.createElement("div");
+      row.className = "owned-row";
+      const img = document.createElement("img");
+      img.src = meta.image; img.alt = "";
+      const label = document.createElement("span");
+      label.textContent = "@" + name + (name === primary ? "（使用中）" : "");
+      row.append(img, label);
+      if (name !== primary) {
+        const btn = document.createElement("button");
+        btn.textContent = "この名前を使う";
+        btn.addEventListener("click", async () => {
+          try {
+            await ensureWriteChain();
+            const gnW = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, signer);
+            await (await gnW.setPrimary(name)).wait();
+            showToast("@" + name + " に切り替えました");
+            await loadGupiName(); await loadChannel();
+          } catch (e) { alert(e.shortMessage || e.message); }
+        });
+        row.appendChild(btn);
+      }
+      box.appendChild(row);
+      shown++;
+    }
+    if (!shown) box.textContent = "まだ名前を持っていません。";
+  } catch (e) { box.textContent = "保有名前の取得に失敗: " + e.message; }
+}
 
 async function gnDepositFlow(withdraw) {
   if (!requireWallet() || !requireToken() || !live.gupiName()) { alert("未設定です"); return; }
