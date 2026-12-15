@@ -18,7 +18,7 @@ window.GUPPYTUBE_CONFIG = {
   },
   // Reward signer service base URL (server/reward-signer.mjs).
   // Empty = watch rewards cannot be claimed yet.
-  rewardSignerUrl: "",
+  rewardSignerUrl: "https://guide-node.tail303bfa.ts.net:10000/gupitube-reward",
   // Upload relay (server/upload-relay.mjs). Empty = creators paste a
   // URI or use their own Pinata JWT instead.
   uploadRelayUrl: "https://guide-node.tail303bfa.ts.net:10000/gupitube-upload",

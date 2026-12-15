@@ -58,6 +58,8 @@ let readProvider = new ethers.JsonRpcProvider(CFG.rpcUrl);
 let videos = [];
 let currentVideo = null;
 let watchSeconds = 0;
+let watchSessionId = null;
+let heartbeatTimer = null;
 let watchTimer = null;
 
 const live = {
@@ -344,6 +346,8 @@ $("reload").addEventListener("click", () => loadVideos().catch((e) => banner(e.m
 function openWatch(v) {
   currentVideo = v;
   watchSeconds = 0;
+  watchSessionId = null;
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
   $("watch-title").textContent = v.title;
   $("watch-creator").textContent = v.sample ? "サンプル動画" : "クリエイター: " + shortAddr(v.creator);
   $("watch-date").textContent = v.createdAt ? new Date(v.createdAt * 1000).toLocaleString("ja-JP") : "";
@@ -369,9 +373,37 @@ function openWatch(v) {
   player.onpause = stopWatchTimer;
   player.onended = stopWatchTimer;
 }
+async function startWatchSession() {
+  if (!account || !signer || !CFG.rewardSignerUrl || !currentVideo || currentVideo.sample) return;
+  try {
+    const timestamp = Math.floor(Date.now() / 1000);
+    const authSignature = await signer.signMessage(
+      `GupiTube watch session\n${account}\n${currentVideo.id}\n${timestamp}`);
+    const res = await fetch(CFG.rewardSignerUrl.replace(/\/$/, "") + "/session", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ account, videoId: currentVideo.id, timestamp, authSignature }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "session error");
+    watchSessionId = data.sessionId;
+    const beat = async () => {
+      try {
+        const r = await fetch(CFG.rewardSignerUrl.replace(/\/$/, "") + "/heartbeat", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sessionId: watchSessionId, position: $("player").currentTime }),
+        });
+        const d = await r.json();
+        if (r.ok) { watchSeconds = d.credited; updateRewardChip(); }
+      } catch {}
+    };
+    beat();
+    heartbeatTimer = setInterval(beat, 15000);
+  } catch (e) { banner("視聴報酬セッションを開始できません: " + (e.shortMessage || e.message)); }
+}
 function startWatchTimer() {
+  if (!watchSessionId && !heartbeatTimer) startWatchSession();
   if (watchTimer) return;
-  watchTimer = setInterval(() => { watchSeconds++; updateRewardChip(); }, 1000);
+  watchTimer = setInterval(() => { updateRewardChip(); }, 1000);
 }
 function stopWatchTimer() {
   if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
@@ -433,13 +465,11 @@ $("claim-btn").addEventListener("click", async () => {
   if (watchSeconds < 10) { alert("もう少し視聴してから受け取ってください（10秒以上）"); return; }
   try {
     await ensureWriteChain();
+    if (!watchSessionId) { alert("視聴セッションがありません。再生し直してください"); return; }
     banner("報酬の署名を取得中…");
-    const timestamp = Math.floor(Date.now() / 1000);
-    const message = `GupiTube voucher request\n${account}\n${watchSeconds}\n${timestamp}`;
-    const authSignature = await signer.signMessage(message);
     const res = await fetch(CFG.rewardSignerUrl.replace(/\/$/, "") + "/voucher", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ account, watchSeconds, videoId: currentVideo.id, timestamp, authSignature }),
+      body: JSON.stringify({ sessionId: watchSessionId }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "署名サービスエラー");
@@ -448,7 +478,7 @@ $("claim-btn").addEventListener("click", async () => {
     banner("報酬請求を送信中… " + tx.hash);
     await tx.wait();
     banner(`報酬 ${fmtGuppy(BigInt(data.amount))} を受け取りました。`);
-    watchSeconds = 0; updateRewardChip(); refreshBalance();
+    refreshBalance();
   } catch (e) { alert(e.shortMessage || e.message); banner(""); }
 });
 
