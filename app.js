@@ -114,7 +114,10 @@ function paintConnected() {
   btn.textContent = "● " + shortAddr(account);
   btn.classList.add("connected");
 }
+let connecting = false;
 async function connect() {
+  connecting = true;
+  try {
   if (!window.ethereum) { alert("MetaMaskなどのウォレットが見つかりません"); return; }
   // Account permission first: switching chains before the site is
   // connected can hang or fail silently in mobile MetaMask.
@@ -140,6 +143,7 @@ async function connect() {
   await refreshBalance();
   await loadChannel();
   await loadGupiName();
+  } finally { connecting = false; }
 }
 function disconnect() {
   account = null; signer = null; provider = null;
@@ -167,8 +171,8 @@ $("disconnect-modal").addEventListener("click", (e) => {
   if (e.target === $("disconnect-modal")) $("disconnect-modal").hidden = true;
 });
 if (window.ethereum) {
-  window.ethereum.on("accountsChanged", () => { if (account) location.reload(); });
-  window.ethereum.on("chainChanged", () => { if (account) location.reload(); });
+  window.ethereum.on("accountsChanged", () => { if (account && !connecting) location.reload(); });
+  window.ethereum.on("chainChanged", () => { if (account && !connecting) location.reload(); });
 }
 async function refreshBalance() {
   const el = $("guppy-balance");
