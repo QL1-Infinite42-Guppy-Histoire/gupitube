@@ -11,7 +11,7 @@ window.GUPPYTUBE_CONFIG = {
   tokenSymbol: "testGUPI", // becomes "GUPI" at real issuance
   contracts: {
     token: "0xeAC96f5af0176461100f2894861b6bC286f62c04", // testGuppy (testGUPI) — TEST token, no value
-    registry: "",     // VideoRegistry
+    registry: "0xda52DAc2bE9db5E6BE656944A2ffe73f360C46C4", // VideoRegistry
     rewardPool: "",   // RewardPool
     subscriptions: "",// Subscriptions
     gupiName: "",     // GupiName registry
