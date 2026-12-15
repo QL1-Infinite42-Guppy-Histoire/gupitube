@@ -32,6 +32,8 @@ const GUPINAME_ABI = [
   "function claim(string)",
   "function hasName(address) view returns (bool)",
   "function primaryName(address) view returns (string)",
+  "function tokenIdOf(string) pure returns (uint256)",
+  "function tokenURI(uint256) view returns (string)",
 ];
 const SUBS_ABI = [
   "function priceOf(address) view returns (uint256)",
@@ -587,7 +589,16 @@ async function loadGupiName() {
   if (!account) { el.textContent = "ウォレット接続で保有状況を表示します。"; return; }
   const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
   const primary = await gn.primaryName(account);
-  el.textContent = primary ? `あなたのGupiName: @${primary}` : "GupiName未取得です。視聴報酬には取得が必要です。";
+  el.textContent = primary ? `あなたのtestGupiName: @${primary}` : "testGupiName未取得です。投稿とGUPI操作には取得が必要です。";
+  const img = $("gn-nft-img");
+  if (primary && img) {
+    try {
+      const uri = await gn.tokenURI(await gn.tokenIdOf(primary));
+      const meta = JSON.parse(atob(uri.split(",")[1]));
+      img.src = meta.image;
+      img.hidden = false;
+    } catch { img.hidden = true; }
+  } else if (img) img.hidden = true;
 }
 $("gn-check").addEventListener("click", async () => {
   const name = $("gn-name").value.trim();

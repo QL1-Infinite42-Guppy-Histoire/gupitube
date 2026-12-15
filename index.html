@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GupiTube — QL1の動画プラットフォーム</title>
-<link rel="stylesheet" href="style.css?v=1797308851">
+<link rel="stylesheet" href="style.css?v=1797309253">
 </head>
 <body>
 <header>
@@ -82,9 +82,10 @@
   <!-- チャンネル -->
   <section id="view-channel" class="view" hidden>
     <h1>マイチャンネル</h1>
-    <h2>testGupiName</h2>
+    <h2>testGupiName（NFT）</h2>
     <p class="note">名前のミント代金は全額バーンされます（返金はありません）。testGupiName保有が投稿とGUPIが関わる操作の条件です。名前にはtestGUPIをデポジットでき、投げ銭や購読の支払いに使えます。価格はドル固定です（8文字以上$1／7文字$10／6文字$20／5文字$200／4文字$6,000／3文字$60,000／2文字$240,000／1文字$1,000,000）。ミント時にそのドル分に相当するtestGUPIがバーンされます。</p>
     <p id="gn-current" class="note"></p>
+    <img id="gn-nft-img" alt="testGupiName NFT" hidden style="width:min(320px,100%);border-radius:16px;display:block;margin:12px 0">
     <label>取得したい名前（英小文字・数字・_、1〜20文字）<input id="gn-name" type="text" maxlength="20" placeholder="gupi"></label>
     <button id="gn-check">空きと価格を確認</button>
     <button id="gn-claim" class="primary">testGupiNameを取得</button>
@@ -135,7 +136,7 @@
 </footer>
 
 <script src="vendor/ethers.umd.min.js"></script>
-<script src="config.js?v=1797308851"></script>
-<script src="app.js?v=1797308851"></script>
+<script src="config.js?v=1797309253"></script>
+<script src="app.js?v=1797309253"></script>
 </body>
 </html>
