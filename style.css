@@ -165,14 +165,45 @@ footer {
   color: var(--muted); font-size: 13px; text-align: center;
 }
 
+#menu-btn { display: none; }
+#drawer-backdrop {
+  position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45);
+}
+#drawer-backdrop[hidden] { display: none; }
+
 @media (max-width: 640px) {
-  header { gap: 10px; padding: 10px 16px; }
-  nav { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
-  nav button { white-space: nowrap; padding: 7px 12px; font-size: 13px; }
+  header { gap: 10px; padding: 10px 16px; flex-wrap: nowrap; }
+  .logo { font-size: 19px; }
+  #menu-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-left: auto; width: 42px; height: 42px; padding: 0;
+    font-size: 20px; background: none; border-radius: 50%;
+  }
+  #menu-btn:hover { background: var(--chip); }
+  nav {
+    position: fixed; top: 0; right: 0; z-index: 45;
+    width: min(78vw, 300px); height: 100dvh;
+    background: #fff; box-shadow: -8px 0 32px rgba(0,0,0,.18);
+    flex-direction: column; flex-wrap: nowrap; gap: 6px;
+    padding: 20px 16px;
+    transform: translateX(105%); transition: transform .25s ease;
+  }
+  nav.open { transform: translateX(0); }
+  nav button {
+    width: 100%; text-align: left; background: none;
+    padding: 13px 14px; font-size: 16px; border-radius: 10px;
+  }
+  nav button:hover { background: var(--chip); }
+  nav .wallet {
+    flex-direction: column; align-items: stretch; gap: 10px;
+    margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--line);
+  }
+  nav .wallet button, nav .balance { text-align: center; padding: 12px 0; }
   main { padding: 12px 16px 32px; }
   .grid { grid-template-columns: 1fr; gap: 24px; }
   .banner { padding: 10px 16px; }
-  .logo { font-size: 19px; }
+  .toolbar { flex-direction: column; }
+  .toolbar button { padding: 11px 0; }
 }
 
 /* Modal */

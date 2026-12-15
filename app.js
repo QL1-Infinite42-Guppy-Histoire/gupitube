@@ -675,3 +675,29 @@ $("sim-recycle").addEventListener("input", () => loadTokenPage().catch(() => {})
   loadTokenPage().catch(() => {});
   loadGupiName().catch(() => {});
 })();
+
+// ---------- mobile drawer ----------
+(function () {
+  const nav = document.querySelector("header nav");
+  const wallet = document.querySelector("header .wallet");
+  const header = document.querySelector("header");
+  const backdrop = $("drawer-backdrop");
+  const mq = window.matchMedia("(max-width: 640px)");
+  function place() {
+    if (mq.matches) nav.appendChild(wallet);
+    else header.appendChild(wallet);
+  }
+  function closeDrawer() {
+    nav.classList.remove("open");
+    backdrop.hidden = true;
+  }
+  $("menu-btn").addEventListener("click", () => {
+    nav.classList.add("open");
+    backdrop.hidden = false;
+  });
+  backdrop.addEventListener("click", closeDrawer);
+  nav.querySelectorAll("[data-nav]").forEach((el) =>
+    el.addEventListener("click", closeDrawer));
+  mq.addEventListener("change", () => { place(); closeDrawer(); });
+  place();
+})();
