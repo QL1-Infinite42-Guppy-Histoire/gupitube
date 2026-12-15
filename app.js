@@ -784,9 +784,15 @@ async function loadOwnedNames() {
     const primary = await gn.primaryName(account);
     const transferTopic = ethers.id("Transfer(address,address,uint256)");
     const toTopic = ethers.zeroPadValue(account, 32);
-    const logs = await readProvider.getLogs({
-      address: CFG.contracts.gupiName, topics: [transferTopic, null, toTopic], fromBlock: 0,
-    });
+    const latest = await readProvider.getBlockNumber();
+    const logs = [];
+    for (let from = Math.max(0, latest - 200000); from <= latest; from += 9000) {
+      const chunk = await readProvider.getLogs({
+        address: CFG.contracts.gupiName, topics: [transferTopic, null, toTopic],
+        fromBlock: from, toBlock: Math.min(latest, from + 8999),
+      }).catch(() => []);
+      logs.push(...chunk);
+    }
     const ids = [...new Set(logs.map((l) => l.topics[3]))];
     let shown = 0;
     for (const idHex of ids) {
