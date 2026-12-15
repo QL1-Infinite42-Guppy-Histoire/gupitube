@@ -563,7 +563,7 @@ $("gn-claim").addEventListener("click", async () => {
     const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
     if (!(await gn.isAvailable(name))) { alert("その名前は取得できません"); return; }
     const price = await gn.priceForLength(name.length);
-    if (!confirm(`@${name} を ${fmtGuppy(price)} で取得します。支払いは報酬プールへ入り、返金はありません。`)) return;
+    if (!confirm(`@${name} を ${fmtGuppy(price)} で取得します。代金は全額バーンされ、返金はありません。`)) return;
     const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, signer);
     const allowance = await token.allowance(account, CFG.contracts.gupiName);
     if (allowance < price) {
