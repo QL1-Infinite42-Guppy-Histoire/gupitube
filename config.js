@@ -26,10 +26,7 @@ window.GUPPYTUBE_CONFIG = {
   // Fallback gateways: if one gateway blocks or dies, playback retries
   // the next. The CID is the address; any gateway can serve it.
   ipfsGateways: [
+    "https://gupitube-gateway.nepicobsv.workers.dev/",
     "https://guide-node.tail303bfa.ts.net:10000/gupitube-ipfs/",
-    "https://ipfs.io/ipfs/",
-    "https://dweb.link/ipfs/",
-    "https://gateway.pinata.cloud/ipfs/",
-    "https://w3s.link/ipfs/",
   ],
 };
