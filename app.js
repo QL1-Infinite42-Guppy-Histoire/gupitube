@@ -266,7 +266,7 @@ async function loadVideos() {
   }
   renderGrid($("video-grid"), videos);
 }
-function renderGrid(el, list) {
+function renderGrid(el, list, opts = {}) {
   const q = ($("search").value || "").toLowerCase();
   el.innerHTML = "";
   for (const v of list) {
@@ -292,6 +292,23 @@ function renderGrid(el, list) {
     meta.className = "note";
     meta.textContent = v.sample ? "サンプル" : v.local ? "お試し（この端末）" : shortAddr(v.creator);
     body.append(title, meta);
+    if (opts.deletable && !v.sample && !v.local) {
+      const del = document.createElement("button");
+      del.className = "delete-btn";
+      del.textContent = v.hidden ? "非表示中（再表示）" : "投稿を削除";
+      del.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        if (!v.hidden && !confirm(`「${v.title}」を削除しますか？一覧から消えます。`)) return;
+        try {
+          await ensureWriteChain();
+          const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, signer);
+          await (await registry.setHidden(BigInt(v.id), !v.hidden)).wait();
+          showToast(v.hidden ? "再表示しました" : "削除しました");
+          await loadChannel(); await loadVideos();
+        } catch (err) { alert(err.shortMessage || err.message); }
+      });
+      body.appendChild(del);
+    }
     card.append(thumbDiv, body);
     card.addEventListener("click", () => openWatch(v));
     el.appendChild(card);
@@ -558,7 +575,7 @@ async function loadChannel() {
       const v = await registry.getVideo(id);
       mine.push({ id: id.toString(), title: v.title, creator: v.creator, contentURI: v.contentURI, thumbnailURI: v.thumbnailURI, durationSec: Number(v.durationSec), createdAt: Number(v.createdAt), hidden: v.hidden });
     }
-    renderGrid($("my-videos"), mine.reverse());
+    renderGrid($("my-videos"), mine.reverse(), { deletable: true });
   } catch (e) { $("ch-status").textContent = e.message; }
 }
 $("ch-save").addEventListener("click", async () => {

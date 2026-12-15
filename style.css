@@ -234,3 +234,9 @@ button.danger:hover { background: var(--accent-dark); }
   max-width: 90vw; white-space: nowrap;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.delete-btn {
+  margin-top: 10px; background: #fff; color: var(--accent);
+  border: 1px solid #f3c2cc; font-size: 13px; padding: 7px 14px;
+}
+.delete-btn:hover { background: #fff5f7; }
