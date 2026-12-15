@@ -145,6 +145,24 @@ function requireToken() {
   if (!live.token()) { alert("トークンはまだ発行されていません"); return false; }
   return true;
 }
+// GupiName is the participation pass: posting and every GUPI action
+// require holding a name. Viewing stays open to everyone.
+let nameCache = { account: null, has: false };
+async function requireName() {
+  if (!live.gupiName()) { alert("GupiNameがまだデプロイされていません"); return false; }
+  if (nameCache.account === account && nameCache.has) return true;
+  try {
+    const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+    const has = await gn.hasName(account);
+    nameCache = { account, has };
+    if (!has) {
+      alert("この操作にはGupiNameが必要です。チャンネル画面で名前を取得してください");
+      showView("channel");
+      return false;
+    }
+    return true;
+  } catch (e) { alert(e.shortMessage || e.message); return false; }
+}
 
 // ---------- home / video list ----------
 // Local trial posts (IndexedDB): lets creators test the upload flow
@@ -281,7 +299,7 @@ function updateWatchButtons() {
 }
 
 $("tip-btn").addEventListener("click", async () => {
-  if (!requireWallet() || !requireToken() || !currentVideo) return;
+  if (!requireWallet() || !requireToken() || !currentVideo || !(await requireName())) return;
   const input = prompt("投げ銭する量（" + (CFG.tokenSymbol || "GUPI") + "）", "10");
   if (!input) return;
   try {
@@ -296,7 +314,7 @@ $("tip-btn").addEventListener("click", async () => {
 });
 
 $("subscribe-btn").addEventListener("click", async () => {
-  if (!requireWallet() || !requireToken() || !currentVideo) return;
+  if (!requireWallet() || !requireToken() || !currentVideo || !(await requireName())) return;
   try {
     await ensureWriteChain();
     const subs = new ethers.Contract(CFG.contracts.subscriptions, SUBS_ABI, readProvider);
@@ -321,7 +339,7 @@ $("subscribe-btn").addEventListener("click", async () => {
 });
 
 $("claim-btn").addEventListener("click", async () => {
-  if (!requireWallet() || !currentVideo) return;
+  if (!requireWallet() || !currentVideo || !(await requireName())) return;
   if (watchSeconds < 10) { alert("もう少し視聴してから受け取ってください（10秒以上）"); return; }
   try {
     await ensureWriteChain();
@@ -426,7 +444,7 @@ dropZone.addEventListener("drop", (e) => {
 $("up-file").addEventListener("change", (e) => onFileSelected(e.target.files[0]));
 
 $("up-submit").addEventListener("click", async () => {
-  if (live.registry() && !requireWallet()) return;
+  if (live.registry() && (!requireWallet() || !(await requireName()))) return;
   const status = $("up-status");
   if (!live.registry()) {
     // Pre-issuance trial mode: save on this device so the flow can be tested.
@@ -497,6 +515,7 @@ async function loadChannel() {
 }
 $("ch-save").addEventListener("click", async () => {
   if (!requireWallet() || !live.registry()) { alert("レジストリ未デプロイです"); return; }
+  if (!(await requireName())) return;
   try {
     await ensureWriteChain();
     const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, signer);
@@ -506,6 +525,7 @@ $("ch-save").addEventListener("click", async () => {
 });
 $("ch-price-save").addEventListener("click", async () => {
   if (!requireWallet() || !live.subs()) { alert("購読コントラクト未デプロイです"); return; }
+  if (!(await requireName())) return;
   try {
     await ensureWriteChain();
     const subs = new ethers.Contract(CFG.contracts.subscriptions, SUBS_ABI, signer);
