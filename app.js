@@ -109,21 +109,44 @@ async function ensureChain() {
     } else throw e;
   }
 }
+function paintConnected() {
+  const btn = $("connect");
+  btn.textContent = "● " + shortAddr(account);
+  btn.classList.add("connected");
+}
 async function connect() {
   if (!window.ethereum) { alert("MetaMaskなどのウォレットが見つかりません"); return; }
+  // Account permission first: switching chains before the site is
+  // connected can hang or fail silently in mobile MetaMask.
+  const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+  if (!accounts || !accounts.length) throw new Error("アカウントが選択されませんでした");
+  account = accounts[0];
+  paintConnected();
   await ensureChain();
   provider = new ethers.BrowserProvider(window.ethereum);
   signer = await provider.getSigner();
   account = await signer.getAddress();
-  $("connect").textContent = shortAddr(account);
+  paintConnected();
   await refreshBalance();
   await loadChannel();
   await loadGupiName();
 }
 $("connect").addEventListener("click", () => connect().catch((e) => alert(e.message)));
 if (window.ethereum) {
-  window.ethereum.on("accountsChanged", () => location.reload());
-  window.ethereum.on("chainChanged", () => location.reload());
+  window.ethereum.on("accountsChanged", () => { if (account) location.reload(); });
+  window.ethereum.on("chainChanged", () => { if (account) location.reload(); });
+  // Restore the connected display if this site is already authorized.
+  window.ethereum.request({ method: "eth_accounts" }).then(async (accounts) => {
+    if (accounts && accounts.length && !account) {
+      account = accounts[0];
+      paintConnected();
+      provider = new ethers.BrowserProvider(window.ethereum);
+      signer = await provider.getSigner();
+      refreshBalance().catch(() => {});
+      loadChannel().catch(() => {});
+      loadGupiName().catch(() => {});
+    }
+  }).catch(() => {});
 }
 async function refreshBalance() {
   const el = $("guppy-balance");

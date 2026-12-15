@@ -72,6 +72,8 @@ button.primary:hover { background: #272727; }
 }
 #connect { background: #065fd4; color: #fff; }
 #connect:hover { background: #0556bd; }
+#connect.connected { background: var(--chip); color: var(--text); font-weight: 700; }
+#connect.connected:hover { background: var(--chip-hover); }
 
 /* Banners */
 .banner {
