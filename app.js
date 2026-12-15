@@ -88,7 +88,7 @@ function banner(msg) {
   b.hidden = false; b.textContent = msg;
 }
 function showView(name) {
-  for (const v of ["home", "watch", "upload", "channel", "token"]) {
+  for (const v of ["home", "watch", "upload", "channel", "name", "token"]) {
     $("view-" + v).hidden = v !== name;
   }
   if (name !== "watch") stopWatchTimer();
@@ -117,6 +117,7 @@ async function ensureChain() {
   }
 }
 function paintConnected() {
+  $("switch-account").hidden = !account;
   const btn = $("connect");
   btn.textContent = "● " + shortAddr(account);
   btn.classList.add("connected");
@@ -229,7 +230,7 @@ async function requireName() {
     nameCache = { account, has };
     if (!has) {
       alert("この操作にはGupiNameが必要です。チャンネル画面で名前を取得してください");
-      showView("channel");
+      showView("name");
       return false;
     }
     return true;
@@ -619,6 +620,23 @@ async function loadChannel() {
     const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, readProvider);
     const [name, avatar] = await registry.channels(account);
     $("ch-name").value = name; $("ch-avatar").value = avatar;
+    if (name) $("channel-title").textContent = name;
+    $("channel-handle").textContent = shortAddr(account);
+    if (avatar && resolveURI(avatar)) {
+      const img = document.createElement("img");
+      img.src = resolveURI(avatar); img.alt = "";
+      $("channel-avatar").replaceChildren(img);
+    }
+    if (live.gupiName()) {
+      try {
+        const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+        const primary = await gn.primaryName(account);
+        if (primary) {
+          $("channel-handle").textContent = "@" + primary + " ・ " + shortAddr(account);
+          if (!name) $("channel-title").textContent = "@" + primary;
+        }
+      } catch {}
+    }
     if (live.subs()) {
       const subs = new ethers.Contract(CFG.contracts.subscriptions, SUBS_ABI, readProvider);
       const price = await subs.priceOf(account);
@@ -630,6 +648,7 @@ async function loadChannel() {
       const v = await registry.getVideo(id);
       mine.push({ id: id.toString(), title: v.title, creator: v.creator, contentURI: v.contentURI, thumbnailURI: v.thumbnailURI, durationSec: Number(v.durationSec), createdAt: Number(v.createdAt), hidden: v.hidden });
     }
+    $("channel-count").textContent = "動画 " + mine.filter((v) => !v.hidden).length + " 本";
     renderGrid($("my-videos"), mine.reverse(), { deletable: true });
   } catch (e) { $("ch-status").textContent = e.message; }
 }
@@ -789,6 +808,20 @@ $("gn-withdraw").addEventListener("click", () => gnDepositFlow(true));
   loadTokenPage().catch(() => {});
   loadGupiName().catch(() => {});
 })();
+
+$("switch-account").addEventListener("click", async () => {
+  try {
+    await window.ethereum.request({
+      method: "wallet_requestPermissions",
+      params: [{ eth_accounts: {} }],
+    });
+    const accounts = await window.ethereum.request({ method: "eth_accounts" });
+    if (accounts[0] && accounts[0].toLowerCase() !== account.toLowerCase()) {
+      localStorage.removeItem("gupitube-session");
+      location.reload();
+    }
+  } catch (e) { alert(e.shortMessage || e.message); }
+});
 
 // ---------- mobile drawer ----------
 (function () {
