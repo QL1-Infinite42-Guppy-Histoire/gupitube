@@ -298,6 +298,7 @@ function renderGrid(el, list, opts = {}) {
     if (thumbUrl) {
       const img = document.createElement("img");
       img.src = thumbUrl; img.alt = ""; img.loading = "lazy";
+      img.onerror = () => { img.remove(); thumbDiv.textContent = "🐟"; };
       thumbDiv.appendChild(img);
     } else {
       thumbDiv.textContent = "🐟";
@@ -344,7 +345,6 @@ function openWatch(v) {
   $("watch-creator").textContent = v.sample ? "サンプル動画" : "クリエイター: " + shortAddr(v.creator);
   $("watch-date").textContent = v.createdAt ? new Date(v.createdAt * 1000).toLocaleString("ja-JP") : "";
   const player = $("player");
-  player.poster = v.thumbnailURI ? resolveURI(v.thumbnailURI) : "";
   player.preload = "auto";
   player.src = v.contentURI ? resolveURI(v.contentURI) : "";
   player.load();
