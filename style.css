@@ -174,3 +174,22 @@ footer {
   .banner { padding: 10px 16px; }
   .logo { font-size: 19px; }
 }
+
+/* Modal */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(0,0,0,.45);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.modal-backdrop[hidden] { display: none; }
+.modal {
+  background: #fff; border-radius: 16px; padding: 24px;
+  width: 100%; max-width: 340px; text-align: center;
+  box-shadow: 0 12px 40px rgba(0,0,0,.25);
+}
+.modal-title { font-size: 17px; font-weight: 700; margin: 0 0 6px; }
+.modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+.modal-actions button { flex: 1; padding: 12px 0; }
+button.danger { background: var(--accent); color: #fff; }
+button.danger:hover { background: var(--accent-dark); }

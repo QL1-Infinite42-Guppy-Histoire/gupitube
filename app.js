@@ -131,7 +131,28 @@ async function connect() {
   await loadChannel();
   await loadGupiName();
 }
-$("connect").addEventListener("click", () => connect().catch((e) => alert(e.message)));
+function disconnect() {
+  account = null; signer = null; provider = null;
+  nameCache = { account: null, has: false };
+  const btn = $("connect");
+  btn.textContent = "ウォレット接続";
+  btn.classList.remove("connected");
+  $("guppy-balance").hidden = true;
+  $("disconnect-modal").hidden = true;
+}
+$("connect").addEventListener("click", () => {
+  if (account) {
+    $("disconnect-addr").textContent = shortAddr(account) + " の接続をこのサイトから解除します。";
+    $("disconnect-modal").hidden = false;
+    return;
+  }
+  connect().catch((e) => alert(e.message));
+});
+$("disconnect-cancel").addEventListener("click", () => { $("disconnect-modal").hidden = true; });
+$("disconnect-confirm").addEventListener("click", disconnect);
+$("disconnect-modal").addEventListener("click", (e) => {
+  if (e.target === $("disconnect-modal")) $("disconnect-modal").hidden = true;
+});
 if (window.ethereum) {
   window.ethereum.on("accountsChanged", () => { if (account) location.reload(); });
   window.ethereum.on("chainChanged", () => { if (account) location.reload(); });
