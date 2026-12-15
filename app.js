@@ -607,10 +607,11 @@ $("gn-check").addEventListener("click", async () => {
     const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
     const available = await gn.isAvailable(name);
     const price = await gn.priceForLength(name.length);
+    console.log("gn-check", CFG.contracts.gupiName, name, available, price.toString());
     $("gn-status").textContent = available
       ? `@${name} は取得できます。価格 ${fmtGuppy(price)}（全額バーン）`
       : `@${name} は取得できません（使用中か、文字種・長さが不正です）`;
-  } catch (e) { $("gn-status").textContent = e.message; }
+  } catch (e) { $("gn-status").textContent = "エラー: " + (e.shortMessage || e.message) + " / 契約 " + CFG.contracts.gupiName; }
 });
 $("gn-claim").addEventListener("click", async () => {
   if (!requireWallet() || !requireToken() || !live.gupiName()) { alert("GupiName未デプロイです"); return; }
@@ -618,7 +619,7 @@ $("gn-claim").addEventListener("click", async () => {
   try {
     await ensureWriteChain();
     const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
-    if (!(await gn.isAvailable(name))) { alert("その名前は取得できません"); return; }
+    const avail = await gn.isAvailable(name); if (!avail) { alert("その名前は取得できません（契約 " + CFG.contracts.gupiName.slice(0,10) + "… / 入力 [" + name + "]）"); return; }
     const price = await gn.priceForLength(name.length);
     if (!confirm(`@${name} を ${fmtGuppy(price)} で取得します。代金は全額バーンされ、返金はありません。`)) return;
     const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, signer);
