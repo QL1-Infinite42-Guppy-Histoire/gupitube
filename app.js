@@ -121,8 +121,17 @@ async function connect() {
   const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
   if (!accounts || !accounts.length) throw new Error("アカウントが選択されませんでした");
   account = accounts[0];
-  paintConnected();
   await ensureChain();
+  // Signature is required to connect: proves this wallet is yours.
+  const loginMsg = "GupiTube login\n" + account + "\n" + Math.floor(Date.now() / 1000);
+  const signature = await window.ethereum.request({
+    method: "personal_sign", params: [loginMsg, account],
+  });
+  if (ethers.verifyMessage(loginMsg, signature).toLowerCase() !== account.toLowerCase()) {
+    account = null;
+    throw new Error("署名の確認に失敗しました");
+  }
+  paintConnected();
   provider = new ethers.BrowserProvider(window.ethereum);
   signer = await provider.getSigner();
   account = await signer.getAddress();
@@ -156,18 +165,6 @@ $("disconnect-modal").addEventListener("click", (e) => {
 if (window.ethereum) {
   window.ethereum.on("accountsChanged", () => { if (account) location.reload(); });
   window.ethereum.on("chainChanged", () => { if (account) location.reload(); });
-  // Restore the connected display if this site is already authorized.
-  window.ethereum.request({ method: "eth_accounts" }).then(async (accounts) => {
-    if (accounts && accounts.length && !account) {
-      account = accounts[0];
-      paintConnected();
-      provider = new ethers.BrowserProvider(window.ethereum);
-      signer = await provider.getSigner();
-      refreshBalance().catch(() => {});
-      loadChannel().catch(() => {});
-      loadGupiName().catch(() => {});
-    }
-  }).catch(() => {});
 }
 async function refreshBalance() {
   const el = $("guppy-balance");
