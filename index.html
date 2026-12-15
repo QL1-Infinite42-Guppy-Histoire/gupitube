@@ -21,7 +21,7 @@
   </div>
 </header>
 
-<div id="test-banner" class="banner">現在はテスト運用です。testGUPIはテスト用トークンで価値はなく、本物のGUPIは未発行です。投稿とGUPIが関わる操作にはGupiNameが必要です（視聴は誰でもできます）。</div>
+<div id="test-banner" class="banner">現在はテスト運用です。testGUPIはテスト用トークンで価値はなく、本物のGUPIは未発行です。投稿とGUPIが関わる操作にはtestGupiNameが必要です（視聴は誰でもできます）。</div>
 <div id="status-banner" class="banner" hidden></div>
 
 <main>
@@ -80,12 +80,12 @@
   <!-- チャンネル -->
   <section id="view-channel" class="view" hidden>
     <h1>マイチャンネル</h1>
-    <h2>GupiName</h2>
-    <p class="note">名前のミント代金は全額バーンされます（返金はありません）。GupiName保有が投稿とGUPIが関わる操作の条件です。名前にはGUPIをデポジットでき、投げ銭や購読の支払いに使えます。価格は文字数で決まります：3文字50,000／4文字10,000／5文字2,500／6〜8文字1,000／9文字以上500 GUPI。</p>
+    <h2>testGupiName</h2>
+    <p class="note">名前のミント代金は全額バーンされます（返金はありません）。testGupiName保有が投稿とGUPIが関わる操作の条件です。名前にはGUPIをデポジットでき、投げ銭や購読の支払いに使えます。価格は文字数で決まります：1文字10,000,000／2文字2,000,000／3文字500,000／4文字100,000／5文字25,000／6〜8文字10,000／9文字以上5,000 testGUPI。本番ではドル固定価格になります。</p>
     <p id="gn-current" class="note"></p>
     <label>取得したい名前（英小文字・数字・_、3〜20文字）<input id="gn-name" type="text" maxlength="20" placeholder="gupi"></label>
     <button id="gn-check">空きと価格を確認</button>
-    <button id="gn-claim" class="primary">GupiNameを取得</button>
+    <button id="gn-claim" class="primary">testGupiNameを取得</button>
     <p id="gn-status" class="note"></p>
     <label>チャンネル名<input id="ch-name" type="text" maxlength="60"></label>
     <label>アイコンURI<input id="ch-avatar" type="text" placeholder="ipfs://…"></label>
