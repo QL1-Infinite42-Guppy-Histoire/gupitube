@@ -21,11 +21,12 @@ window.GUPPYTUBE_CONFIG = {
   rewardSignerUrl: "",
   // Upload relay (server/upload-relay.mjs). Empty = creators paste a
   // URI or use their own Pinata JWT instead.
-  uploadRelayUrl: "",
-  ipfsGateway: "https://ipfs.io/ipfs/",
+  uploadRelayUrl: "https://guide-node.tail303bfa.ts.net:10000/gupitube-upload",
+  ipfsGateway: "https://guide-node.tail303bfa.ts.net:10000/gupitube-ipfs/",
   // Fallback gateways: if one gateway blocks or dies, playback retries
   // the next. The CID is the address; any gateway can serve it.
   ipfsGateways: [
+    "https://guide-node.tail303bfa.ts.net:10000/gupitube-ipfs/",
     "https://ipfs.io/ipfs/",
     "https://dweb.link/ipfs/",
     "https://gateway.pinata.cloud/ipfs/",
