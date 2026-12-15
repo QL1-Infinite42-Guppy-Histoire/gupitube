@@ -8,8 +8,9 @@ window.GUPPYTUBE_CONFIG = {
   rpcUrl: "https://evm-rpc-ql1.mschihuahua.org",
   explorerUrl: "https://scan.qom.network",
   nativeSymbol: "QOM",
+  tokenSymbol: "testGUPI", // becomes "GUPI" at real issuance
   contracts: {
-    token: "",        // GUPPY token
+    token: "0xeAC96f5af0176461100f2894861b6bC286f62c04", // testGuppy (testGUPI) — TEST token, no value
     registry: "",     // VideoRegistry
     rewardPool: "",   // RewardPool
     subscriptions: "",// Subscriptions

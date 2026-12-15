@@ -73,7 +73,7 @@ function resolveURI(uri) {
 function shortAddr(a) { return a ? a.slice(0, 6) + "…" + a.slice(-4) : ""; }
 function fmtGuppy(wei) {
   const n = Number(ethers.formatEther(wei));
-  return n.toLocaleString("ja-JP", { maximumFractionDigits: 4 }) + " GUPPY";
+  return n.toLocaleString("ja-JP", { maximumFractionDigits: 4 }) + " " + (CFG.tokenSymbol || "GUPI");
 }
 function banner(msg) {
   const b = $("status-banner");
@@ -142,7 +142,7 @@ function requireWallet() {
   return true;
 }
 function requireToken() {
-  if (!live.token()) { alert("GUPPYトークンはまだ発行されていません"); return false; }
+  if (!live.token()) { alert("トークンはまだ発行されていません"); return false; }
   return true;
 }
 
@@ -282,7 +282,7 @@ function updateWatchButtons() {
 
 $("tip-btn").addEventListener("click", async () => {
   if (!requireWallet() || !requireToken() || !currentVideo) return;
-  const input = prompt("投げ銭するGUPPYの量", "10");
+  const input = prompt("投げ銭する量（" + (CFG.tokenSymbol || "GUPI") + "）", "10");
   if (!input) return;
   try {
     await ensureWriteChain();
@@ -568,7 +568,7 @@ async function loadTokenPage() {
     cards.push(["総供給", fmtGuppy(await token.totalSupply())]);
     cards.push(["トークン", shortAddr(CFG.contracts.token)]);
   } else {
-    cards.push(["トークン", "未発行"]);
+    cards.push(["トークン", CFG.tokenSymbol || "未発行"]);
   }
   if (live.pool() && live.token()) {
     const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, readProvider);
@@ -596,8 +596,8 @@ function runSimulator(poolStart) {
     pool = pool - release + recycle;
   }
   $("sim-result").textContent =
-    `プール開始 ${poolStart.toLocaleString()} GUPPY、1日の還流 ${recycle.toLocaleString()} GUPPY の場合、` +
-    `10年で放出合計 約${Math.round(paid).toLocaleString()} GUPPY、10年後の残り 約${Math.round(pool).toLocaleString()} GUPPY。` +
+    `プール開始 ${poolStart.toLocaleString()} GUPI、1日の還流 ${recycle.toLocaleString()} GUPI の場合、` +
+    `10年で放出合計 約${Math.round(paid).toLocaleString()} GUPI、10年後の残り 約${Math.round(pool).toLocaleString()} GUPPY。` +
     `放出は残高の0.05%なので、還流ゼロでもプールが尽きることはありません。`;
 }
 $("sim-recycle").addEventListener("input", () => loadTokenPage().catch(() => {}));
@@ -605,7 +605,7 @@ $("sim-recycle").addEventListener("input", () => loadTokenPage().catch(() => {})
 // ---------- init ----------
 (function init() {
   const missing = [];
-  if (!live.token()) missing.push("GUPPYトークン未発行");
+  if (!live.token()) missing.push("トークン未発行");
   if (!live.registry()) missing.push("動画レジストリ未デプロイ");
   if (!live.pool()) missing.push("報酬プール未デプロイ");
   if (!CFG.rewardSignerUrl) missing.push("報酬署名サービス未設定");
