@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>testGuppy (testGUPI) デプロイ</title>
+<style>body{font-family:sans-serif;background:#0f1419;color:#e8eef2;margin:0;padding:20px;max-width:560px;margin:auto}
+button{background:#1d9e75;color:#fff;border:0;border-radius:10px;padding:14px 20px;font-size:16px;width:100%;margin:10px 0}
+button:disabled{background:#445}
+.note{color:#9fb3c0;font-size:14px;line-height:1.6}
+.warn{color:#e8b34b;font-size:14px;line-height:1.6}
+code{word-break:break-all;background:#1a222b;padding:10px;border-radius:8px;display:block}</style></head><body>
+<h1>testGuppy（testGUPI）</h1>
+<p class="warn">これはテスト用トークンです。価値はありません。本物のGUPIではありません。</p>
+<p class="note">総供給42,000,000 testGUPI固定、ownerなし、追加発行なし。全量がデプロイした財布に入ります。ガスはQOMで支払います（目安 約382,000 gas）。MetaMaskのブラウザで開いてください。</p>
+<button id="connect">ウォレット接続（QL1）</button>
+<p id="account" class="note"></p>
+<button id="deploy" disabled>testGUPIをデプロイ</button>
+<p id="status" class="note"></p>
+<div id="result" hidden><p>デプロイ完了。このアドレスをchatに送ってください。</p><code id="addr"></code></div>
+<script src="../vendor/ethers.umd.min.js"></script>
+<script>
+const ABI=[{"inputs":[],"stateMutability":"nonpayable","type":"constructor"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"owner","type":"address"},{"indexed":true,"internalType":"address","name":"spender","type":"address"},{"indexed":false,"internalType":"uint256","name":"value","type":"uint256"}],"name":"Approval","type":"event"},{"anonymous":false,"inputs":[{"indexed":true,"internalType":"address","name":"from","type":"address"},{"indexed":true,"internalType":"address","name":"to","type":"address"},{"indexed":false,"internalType":"uint256","name":"value","type":"uint256"}],"name":"Transfer","type":"event"},{"inputs":[{"internalType":"address","name":"","type":"address"},{"internalType":"address","name":"","type":"address"}],"name":"allowance","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"spender","type":"address"},{"internalType":"uint256","name":"value","type":"uint256"}],"name":"approve","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"balanceOf","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"decimals","outputs":[{"internalType":"uint8","name":"","type":"uint8"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"name","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"symbol","outputs":[{"internalType":"string","name":"","type":"string"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"totalSupply","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"value","type":"uint256"}],"name":"transfer","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"value","type":"uint256"}],"name":"transferFrom","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"nonpayable","type":"function"}];
+const BYTECODE="0x6080604052348015600f57600080fd5b50336000818152602081815260408083206a22bdd88fed9efc6a0000009081905590519081527fddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef910160405180910390a361057d8061006f6000396000f3fe608060405234801561001057600080fd5b50600436106100935760003560e01c8063313ce56711610066578063313ce5671461012c57806370a082311461014657806395d89b4114610166578063a9059cbb1461018d578063dd62ed3e146101a057600080fd5b806306fdde0314610098578063095ea7b3146100d657806318160ddd146100f957806323b872dd14610119575b600080fd5b6100c06040518060400160405280600981526020016874657374477570707960b81b81525081565b6040516100cd9190610400565b60405180910390f35b6100e96100e436600461046a565b6101cb565b60405190151581526020016100cd565b61010b6a22bdd88fed9efc6a00000081565b6040519081526020016100cd565b6100e9610127366004610494565b610238565b610134601281565b60405160ff90911681526020016100cd565b61010b6101543660046104d1565b60006020819052908152604090205481565b6100c060405180604001604052806008815260200167746573744755504960c01b81525081565b6100e961019b36600461046a565b6102eb565b61010b6101ae3660046104f3565b600160209081526000928352604080842090915290825290205481565b3360008181526001602090815260408083206001600160a01b038716808552925280832085905551919290917f8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925906102269086815260200190565b60405180910390a35060015b92915050565b6001600160a01b03831660009081526001602090815260408083203384529091528120548281101561029d5760405162461bcd60e51b8152602060048201526009602482015268616c6c6f77616e636560b81b60448201526064015b60405180910390fd5b60001981146102d5576102b08382610526565b6001600160a01b03861660009081526001602090815260408083203384529091529020555b6102e0858585610301565b506001949350505050565b60006102f8338484610301565b50600192915050565b6001600160a01b0382166103465760405162461bcd60e51b815260206004820152600c60248201526b7a65726f206164647265737360a01b6044820152606401610294565b6001600160a01b038316600090815260208190526040902054818110156103995760405162461bcd60e51b815260206004820152600760248201526662616c616e636560c81b6044820152606401610294565b6001600160a01b03848116600081815260208181526040808320878703905593871680835291849020805487019055925185815290927fddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef910160405180910390a350505050565b602081526000825180602084015260005b8181101561042e5760208186018101516040868401015201610411565b506000604082850101526040601f19601f83011684010191505092915050565b80356001600160a01b038116811461046557600080fd5b919050565b6000806040838503121561047d57600080fd5b6104868361044e565b946020939093013593505050565b6000806000606084860312156104a957600080fd5b6104b28461044e565b92506104c06020850161044e565b929592945050506040919091013590565b6000602082840312156104e357600080fd5b6104ec8261044e565b9392505050565b6000806040838503121561050657600080fd5b61050f8361044e565b915061051d6020840161044e565b90509250929050565b8181038181111561023257634e487b7160e01b600052601160045260246000fdfea2646970667358221220a2048e1619e4e4b1ddd11dcb67644f479f076459042f76f4cfd6d80bded05c0464736f6c634300081a0033";
+const ALLOWED="0x90359C6913915B9824b9ce8Abf4b85B30A5cF8cC";
+let signer=null;
+const $=id=>document.getElementById(id);
+$("connect").onclick=async()=>{
+  if(!window.ethereum){$("status").textContent="ウォレットが見つかりません。MetaMaskのブラウザで開いてください。";return;}
+  try{
+    const provider=new ethers.BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts",[]);
+    try{await provider.send("wallet_switchEthereumChain",[{chainId:"0x2fe"}]);}
+    catch(e){await provider.send("wallet_addEthereumChain",[{chainId:"0x2fe",chainName:"QL1",nativeCurrency:{name:"QOM",symbol:"QOM",decimals:18},rpcUrls:["https://evm-rpc-ql1.mschihuahua.org"],blockExplorerUrls:["https://scan.qom.network"]}]);}
+    signer=await provider.getSigner();
+    const net=await provider.getNetwork();
+    if(net.chainId!==766n){$("status").textContent="QL1（chainId 766）に切り替えてください。現在: "+net.chainId;return;}
+    const addr=await signer.getAddress();
+    $("account").textContent="接続: "+addr;
+    if(addr.toLowerCase()!==ALLOWED.toLowerCase()){
+      $("status").textContent="このページは指定の財布専用です。いつもの財布に切り替えてください。";
+      return;
+    }
+    $("deploy").disabled=false;
+  }catch(e){$("status").textContent=e.shortMessage||e.message;}
+};
+$("deploy").onclick=async()=>{
+  $("deploy").disabled=true;
+  try{
+    $("status").textContent="デプロイ送信中…ウォレットで署名してください";
+    const factory=new ethers.ContractFactory(ABI,BYTECODE,signer);
+    const contract=await factory.deploy();
+    $("status").textContent="tx: "+contract.deploymentTransaction().hash+" 確認待ち…";
+    await contract.waitForDeployment();
+    const addr=await contract.getAddress();
+    $("addr").textContent=addr;
+    $("result").hidden=false;
+    $("status").textContent="完了しました。";
+  }catch(e){$("status").textContent=e.shortMessage||e.message;$("deploy").disabled=false;}
+};
+</script></body></html>
