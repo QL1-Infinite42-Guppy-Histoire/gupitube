@@ -34,6 +34,9 @@ const GUPINAME_ABI = [
   "function primaryName(address) view returns (string)",
   "function tokenIdOf(string) pure returns (uint256)",
   "function tokenURI(uint256) view returns (string)",
+  "function deposit(string,uint256)",
+  "function withdraw(string,uint256)",
+  "function depositOf(string) view returns (uint256)",
 ];
 const SUBS_ABI = [
   "function priceOf(address) view returns (uint256)",
@@ -719,6 +722,31 @@ function runSimulator(poolStart) {
 }
 $("sim-recycle").addEventListener("input", () => loadTokenPage().catch(() => {}));
 
+async function gnDepositFlow(withdraw) {
+  if (!requireWallet() || !requireToken() || !live.gupiName()) { alert("未設定です"); return; }
+  const amount = $("gn-deposit-amount").value;
+  if (!amount || Number(amount) <= 0) { alert("金額を入れてください"); return; }
+  try {
+    await ensureWriteChain();
+    const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+    const name = await gn.primaryName(account);
+    if (!name) { alert("先にtestGupiNameを取得してください"); return; }
+    const value = ethers.parseEther(amount);
+    if (!withdraw) {
+      const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, signer);
+      if ((await token.allowance(account, CFG.contracts.gupiName)) < value) {
+        await (await token.approve(CFG.contracts.gupiName, value)).wait();
+      }
+    }
+    const gnW = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, signer);
+    await (await (withdraw ? gnW.withdraw(name, value) : gnW.deposit(name, value))).wait();
+    showToast(withdraw ? "引き出しました" : "デポジットしました");
+    await loadGupiName(); refreshBalance();
+  } catch (e) { alert(e.shortMessage || e.message); }
+}
+$("gn-deposit").addEventListener("click", () => gnDepositFlow(false));
+$("gn-withdraw").addEventListener("click", () => gnDepositFlow(true));
+
 // ---------- init ----------
 (function init() {
   const missing = [];
@@ -726,7 +754,7 @@ $("sim-recycle").addEventListener("input", () => loadTokenPage().catch(() => {})
   if (!live.registry()) missing.push("動画レジストリ未デプロイ");
   if (!live.pool()) missing.push("報酬プール未デプロイ");
   if (!CFG.rewardSignerUrl) missing.push("報酬署名サービス未設定");
-  if (missing.length) banner("現在の状態: " + missing.join(" / ") + "。発行後にconfig.jsへアドレスを設定すると有効化されます。");
+  if (missing.length) banner("現在の状態: " + missing.join(" / ") + "。視聴報酬の受け取りは署名サービスの開始後に有効になります。");
   loadVideos().catch((e) => banner("動画一覧の取得に失敗: " + e.message));
   loadTokenPage().catch(() => {});
   loadGupiName().catch(() => {});

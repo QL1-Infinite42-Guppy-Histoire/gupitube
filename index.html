@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>GupiTube — QL1の動画プラットフォーム</title>
-<link rel="stylesheet" href="style.css?v=1797311136">
+<link rel="stylesheet" href="style.css?v=1797311233">
 </head>
 <body>
 <header>
@@ -91,11 +91,16 @@
     <button id="gn-check">空きと価格を確認</button>
     <button id="gn-claim" class="primary">testGupiNameを取得</button>
     <p id="gn-status" class="note"></p>
+    <h2>名前へのデポジット</h2>
+    <p class="note" id="gn-deposit-balance"></p>
+    <label>金額（testGUPI）<input id="gn-deposit-amount" type="number" min="0" step="any"></label>
+    <button id="gn-deposit" class="primary">デポジット</button>
+    <button id="gn-withdraw">引き出し</button>
     <label>チャンネル名<input id="ch-name" type="text" maxlength="60"></label>
     <label>アイコンURI<input id="ch-avatar" type="text" placeholder="ipfs://…"></label>
     <button id="ch-save" class="primary">チャンネルを保存</button>
     <h2>月額購読の価格</h2>
-    <label>月額（GUPI）<input id="ch-price" type="number" min="0" step="any"></label>
+    <label>月額（testGUPI）<input id="ch-price" type="number" min="0" step="any"></label>
     <button id="ch-price-save" class="primary">価格を設定</button>
     <h2>自分の動画</h2>
     <div id="my-videos" class="grid"></div>
@@ -137,7 +142,7 @@
 </footer>
 
 <script src="vendor/ethers.umd.min.js"></script>
-<script src="config.js?v=1797311136"></script>
-<script src="app.js?v=1797311136"></script>
+<script src="config.js?v=1797311233"></script>
+<script src="app.js?v=1797311233"></script>
 </body>
 </html>
