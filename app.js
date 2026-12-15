@@ -137,6 +137,7 @@ async function connect() {
     throw new Error("署名の確認に失敗しました");
   }
   paintConnected();
+  localStorage.setItem("gupitube-session", JSON.stringify({ account, signedAt: Date.now() }));
   provider = new ethers.BrowserProvider(window.ethereum);
   signer = await provider.getSigner();
   account = await signer.getAddress();
@@ -148,6 +149,7 @@ async function connect() {
   } finally { connecting = false; }
 }
 function disconnect() {
+  localStorage.removeItem("gupitube-session");
   account = null; signer = null; provider = null;
   nameCache = { account: null, has: false };
   const btn = $("connect");
@@ -172,6 +174,23 @@ $("disconnect-modal").addEventListener("click", (e) => {
 if (window.ethereum) {
   window.ethereum.on("accountsChanged", () => { if (account && !connecting) location.reload(); });
   window.ethereum.on("chainChanged", () => { if (account && !connecting) location.reload(); });
+  // Keep the connection across visits: restore only if this wallet
+  // signed before and is still authorized in MetaMask.
+  (async () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("gupitube-session") || "null");
+      if (!saved || !saved.account) return;
+      const accounts = await window.ethereum.request({ method: "eth_accounts" });
+      if (!accounts.map((a) => a.toLowerCase()).includes(saved.account.toLowerCase())) return;
+      account = saved.account;
+      paintConnected();
+      provider = new ethers.BrowserProvider(window.ethereum);
+      signer = await provider.getSigner();
+      refreshBalance().catch(() => {});
+      loadChannel().catch(() => {});
+      loadGupiName().catch(() => {});
+    } catch {}
+  })();
 }
 async function refreshBalance() {
   const el = $("guppy-balance");
@@ -325,7 +344,10 @@ function openWatch(v) {
   $("watch-creator").textContent = v.sample ? "サンプル動画" : "クリエイター: " + shortAddr(v.creator);
   $("watch-date").textContent = v.createdAt ? new Date(v.createdAt * 1000).toLocaleString("ja-JP") : "";
   const player = $("player");
+  player.poster = v.thumbnailURI ? resolveURI(v.thumbnailURI) : "";
+  player.preload = "auto";
   player.src = v.contentURI ? resolveURI(v.contentURI) : "";
+  player.load();
   // Censorship/failure resistance: on playback error, rotate IPFS gateways.
   let gatewayIdx = 0;
   player.onerror = () => {
