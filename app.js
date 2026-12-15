@@ -597,7 +597,7 @@ function runSimulator(poolStart) {
   }
   $("sim-result").textContent =
     `プール開始 ${poolStart.toLocaleString()} GUPI、1日の還流 ${recycle.toLocaleString()} GUPI の場合、` +
-    `10年で放出合計 約${Math.round(paid).toLocaleString()} GUPI、10年後の残り 約${Math.round(pool).toLocaleString()} GUPPY。` +
+    `10年で放出合計 約${Math.round(paid).toLocaleString()} GUPI、10年後の残り 約${Math.round(pool).toLocaleString()} GUPI。` +
     `放出は残高の0.05%なので、還流ゼロでもプールが尽きることはありません。`;
 }
 $("sim-recycle").addEventListener("input", () => loadTokenPage().catch(() => {}));
