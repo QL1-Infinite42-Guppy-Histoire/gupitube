@@ -155,9 +155,6 @@ function disconnect() {
   $("disconnect-modal").hidden = true;
 }
 $("connect").addEventListener("click", () => {
-  // Close the mobile drawer so wallet prompts are not dimmed.
-  document.querySelector("header nav").classList.remove("open");
-  $("drawer-backdrop").hidden = true;
   if (account) {
     $("disconnect-addr").textContent = shortAddr(account) + " の接続をこのサイトから解除します。";
     $("disconnect-modal").hidden = false;
