@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>GupiTube — QL1の動画プラットフォーム</title>
-<link rel="stylesheet" href="style.css?v=1797902491">
+<link rel="stylesheet" href="style.css?v=1797905033">
 </head>
 <body>
 <header>
@@ -49,6 +49,7 @@
       <div>
         <div id="watch-creator" class="creator"></div>
         <div id="watch-date" class="note"></div>
+        <div id="watch-no-revenue" class="note" hidden>この動画は収益を受け取らない設定です</div>
       </div>
       <div class="watch-actions">
         <span id="watch-reward" class="reward-chip" title="視聴時間に応じて報酬プールから配分されます">視聴報酬: 0 秒</span>
@@ -72,6 +73,7 @@
       <p id="up-file-info" class="note"></p>
     </div>
     <label>タイトル<input id="up-title" type="text" maxlength="120"></label>
+    <label class="check"><input id="up-no-revenue" type="checkbox"> この動画は収益を受け取らない（投げ銭・視聴報酬・購読収益を無効化）</label>
     <button id="up-submit" class="primary">アップロードして投稿</button>
     <p id="up-status" class="note"></p>
     <details>
@@ -163,7 +165,7 @@
 </footer>
 
 <script defer src="vendor/ethers.umd.min.js"></script>
-<script defer src="config.js?v=1797902491"></script>
-<script defer src="app.js?v=1797902491"></script>
+<script defer src="config.js?v=1797905033"></script>
+<script defer src="app.js?v=1797905033"></script>
 </body>
 </html>

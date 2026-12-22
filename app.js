@@ -40,6 +40,17 @@ const GUPINAME_ABI = [
   "function setPrimary(string)",
   "function ownerOf(uint256) view returns (address)",
 ];
+const MONETIZATION_ABI = [
+  "function noRevenue(uint256) view returns (bool)",
+  "function setNoRevenue(uint256,bool)",
+];
+async function fetchNoRevenue(videoId) {
+  if (!CFG.contracts.monetization || videoId === undefined) return false;
+  try {
+    const m = new ethers.Contract(CFG.contracts.monetization, MONETIZATION_ABI, readProvider);
+    return await m.noRevenue(BigInt(videoId));
+  } catch { return false; }
+}
 const SUBS_ABI = [
   "function priceOf(address) view returns (uint256)",
   "function setPrice(uint256)",
@@ -337,6 +348,26 @@ function renderGrid(el, list, opts = {}) {
         } catch (err) { alert(err.shortMessage || err.message); }
       });
       body.appendChild(del);
+      if (CFG.contracts.monetization) {
+        const rev = document.createElement("button");
+        rev.className = "delete-btn";
+        rev.textContent = "収益設定を確認中…";
+        fetchNoRevenue(v.id).then((flag) => {
+          v.noRevenue = flag;
+          rev.textContent = flag ? "収益を受け取らない設定中（解除）" : "収益を受け取らない設定にする";
+        });
+        rev.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          try {
+            await ensureWriteChain();
+            const m = new ethers.Contract(CFG.contracts.monetization, MONETIZATION_ABI, signer);
+            await (await m.setNoRevenue(BigInt(v.id), !v.noRevenue)).wait();
+            showToast(v.noRevenue ? "収益設定を解除しました" : "収益を受け取らない設定にしました");
+            await loadChannel();
+          } catch (err) { alert(err.shortMessage || err.message); }
+        });
+        body.appendChild(rev);
+      }
     }
     card.append(thumbDiv, body);
     card.addEventListener("click", () => openWatch(v));
@@ -372,6 +403,7 @@ function openWatch(v) {
   };
   updateRewardChip();
   updateWatchButtons();
+  fetchNoRevenue(v.id).then((flag) => { v.noRevenue = flag; if (currentVideo === v) updateWatchButtons(); });
   showView("watch");
   player.onplay = startWatchTimer;
   player.onpause = stopWatchTimer;
@@ -417,9 +449,12 @@ function updateRewardChip() {
 }
 function updateWatchButtons() {
   const sample = !currentVideo || currentVideo.sample;
-  $("tip-btn").disabled = sample || !live.token();
-  $("subscribe-btn").disabled = sample || !live.token() || !live.subs();
-  $("claim-btn").disabled = sample || !live.pool() || !CFG.rewardSignerUrl;
+  const noRev = !!(currentVideo && currentVideo.noRevenue);
+  $("watch-no-revenue").hidden = !noRev;
+  $("tip-btn").disabled = sample || noRev || !live.token();
+  $("subscribe-btn").disabled = sample || noRev || !live.token() || !live.subs();
+  $("claim-btn").disabled = sample || noRev || !live.pool() || !CFG.rewardSignerUrl;
+  if (noRev) { $("tip-btn").title = "収益を受け取らない設定の動画です"; $("claim-btn").title = "収益を受け取らない設定の動画です"; }
   $("tip-btn").title = live.token() ? "" : "トークン未発行";
   $("claim-btn").title = CFG.rewardSignerUrl ? "" : "報酬署名サービス未設定";
 }
@@ -603,8 +638,22 @@ $("up-submit").addEventListener("click", async () => {
     const tx = await registry.registerVideo(
       $("up-title").value.trim() || "無題", uri, thumb, selectedDuration
     );
-    await tx.wait();
-    status.textContent = "投稿が完了しました。";
+    const receipt = await tx.wait();
+    if ($("up-no-revenue").checked) {
+      if (!CFG.contracts.monetization) {
+        status.textContent = "投稿完了。ただし収益オフ設定の契約が未デプロイのため、設定はまだ記録されていません。";
+      } else {
+        const topic = ethers.id("VideoRegistered(uint256,address,string,string)");
+        const log = receipt.logs.find((l) => l.topics[0] === topic);
+        const videoId = BigInt(log.topics[1]);
+        const m = new ethers.Contract(CFG.contracts.monetization, MONETIZATION_ABI, signer);
+        status.textContent = "収益オフ設定を記録中…署名してください";
+        await (await m.setNoRevenue(videoId, true)).wait();
+        status.textContent = "投稿が完了しました（収益を受け取らない設定）。";
+      }
+    } else {
+      status.textContent = "投稿が完了しました。";
+    }
     selectedFile = null;
     await loadVideos();
     showView("home");

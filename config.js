@@ -15,6 +15,7 @@ window.GUPPYTUBE_CONFIG = {
     rewardPool: "0x35885491C812779a1b0b2Ae376a3AFEF117A0546", // RewardPool (test)
     subscriptions: "0x1b8a680A08A85a20E9a8EDF23eC80C5A3dbE936C", // Subscriptions (test)
     gupiName: "0xB2984D1d13eC91339d7999189F317d219Fc80d38", // testGupiName NFT
+    monetization: "", // MonetizationRegistry (収益オフ設定) — deploy pending
   },
   // Reward signer service base URL (server/reward-signer.mjs).
   // Empty = watch rewards cannot be claimed yet.
