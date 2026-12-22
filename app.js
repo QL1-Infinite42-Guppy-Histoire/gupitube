@@ -39,6 +39,7 @@ const GUPINAME_ABI = [
   "function depositOf(string) view returns (uint256)",
   "function setPrimary(string)",
   "function ownerOf(uint256) view returns (address)",
+  "function approve(address,uint256)",
 ];
 const MONETIZATION_ABI = [
   "function noRevenue(uint256) view returns (bool)",
@@ -117,11 +118,12 @@ function banner(msg) {
   b.hidden = false; b.textContent = msg;
 }
 function showView(name) {
-  for (const v of ["home", "watch", "upload", "channel", "name", "token"]) {
+  for (const v of ["home", "watch", "upload", "channel", "name", "market", "token"]) {
     $("view-" + v).hidden = v !== name;
   }
   if (name !== "watch") stopWatchTimer();
   if (name === "name") loadOwnedNames().catch(() => {});
+  if (name === "market") loadMarket().catch(() => {});
   window.scrollTo(0, 0);
 }
 document.querySelectorAll("[data-nav]").forEach((el) =>
@@ -1030,3 +1032,96 @@ function showToast(msg) {
   clearTimeout(t._timer);
   t._timer = setTimeout(() => t.classList.remove("show"), 3000);
 }
+
+// ---------- channel marketplace (beta) ----------
+const MARKET_ABI = [
+  "function list(uint256,uint256,uint64)",
+  "function delist(uint256)",
+  "function buy(uint256)",
+  "function listings(uint256) view returns (address,uint256,uint64)",
+  "function listedTokenIds() view returns (uint256[])",
+];
+async function loadMarket() {
+  const box = $("market-list");
+  if (!CFG.contracts.marketplace) { box.textContent = "マーケットプレイス契約は未デプロイです（β版準備中）。"; return; }
+  const mkt = new ethers.Contract(CFG.contracts.marketplace, MARKET_ABI, readProvider);
+  const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+  const ids = await mkt.listedTokenIds();
+  box.innerHTML = "";
+  let shown = 0;
+  for (const tokenId of ids) {
+    const [seller, price, expiry] = await mkt.listings(tokenId);
+    if (seller === ethers.ZeroAddress || Number(expiry) < Date.now() / 1000) continue;
+    const uri = await gn.tokenURI(tokenId);
+    const meta = JSON.parse(atob(uri.split(",")[1]));
+    const name = meta.name.replace(/^@/, "");
+    const deposit = await gn.depositOf(name);
+    let videoCount = "-";
+    if (CFG.contracts.videoName) {
+      const vn = new ethers.Contract(CFG.contracts.videoName, VIDEONAME_ABI, readProvider);
+      videoCount = (await vn.videosOfName(tokenId)).length;
+    }
+    const card = document.createElement("div");
+    card.className = "owned-row";
+    const img = document.createElement("img"); img.src = meta.image; img.alt = "";
+    const label = document.createElement("span");
+    label.textContent = `@${name} / ${fmtGuppy(price)} testGUPI / 動画 ${videoCount} 本 / デポジット ${fmtGuppy(deposit)} testGUPI（購入で移転） / 売り手 ${shortAddr(seller)}`;
+    card.append(img, label);
+    if (account && seller.toLowerCase() === account.toLowerCase()) {
+      const btn = document.createElement("button");
+      btn.textContent = "出品を取り消す";
+      btn.addEventListener("click", async () => {
+        try {
+          await ensureWriteChain();
+          const m = new ethers.Contract(CFG.contracts.marketplace, MARKET_ABI, signer);
+          await (await m.delist(tokenId)).wait();
+          showToast("出品を取り消しました"); loadMarket();
+        } catch (e) { alert(e.shortMessage || e.message); }
+      });
+      card.appendChild(btn);
+    } else {
+      const btn = document.createElement("button");
+      btn.textContent = "購入する";
+      btn.addEventListener("click", async () => {
+        if (!requireWallet() || !(await requireName())) return;
+        if (!confirm(`@${name} を ${fmtGuppy(price)} testGUPI で購入します。デポジット残高も移転します。よろしいですか？`)) return;
+        try {
+          await ensureWriteChain();
+          const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, signer);
+          if ((await token.allowance(account, CFG.contracts.marketplace)) < price) {
+            await (await token.approve(CFG.contracts.marketplace, price)).wait();
+          }
+          const m = new ethers.Contract(CFG.contracts.marketplace, MARKET_ABI, signer);
+          await (await m.buy(tokenId)).wait();
+          showToast("購入が完了しました"); loadMarket();
+        } catch (e) { alert(e.shortMessage || e.message); }
+      });
+      card.appendChild(btn);
+    }
+    box.appendChild(card);
+    shown++;
+  }
+  if (!shown) box.textContent = "出品中のチャンネルはありません。";
+}
+$("mkt-list-btn").addEventListener("click", async () => {
+  if (!requireWallet() || !(await requireName())) return;
+  if (!CFG.contracts.marketplace) { alert("マーケットプレイス契約が未デプロイです"); return; }
+  const name = $("mkt-name").value.trim().replace(/^@/, "");
+  const priceInput = $("mkt-price").value;
+  if (!name || !priceInput || Number(priceInput) <= 0) { alert("名前と価格を入れてください"); return; }
+  if (!confirm("売却するとデポジット残高も買い手へ移ります。出品しますか？")) return;
+  try {
+    await ensureWriteChain();
+    const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+    const tokenId = await gn.tokenIdOf(name);
+    const gnW = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, signer);
+    $("mkt-status").textContent = "マーケットへの承認を送信中…";
+    await (await gnW.approve(CFG.contracts.marketplace, tokenId)).wait();
+    const m = new ethers.Contract(CFG.contracts.marketplace, MARKET_ABI, signer);
+    const expiry = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
+    $("mkt-status").textContent = "出品を送信中…";
+    await (await m.list(tokenId, ethers.parseEther(priceInput), expiry)).wait();
+    $("mkt-status").textContent = "出品しました（30日間）。";
+    loadMarket();
+  } catch (e) { $("mkt-status").textContent = e.shortMessage || e.message; }
+});
