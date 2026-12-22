@@ -452,8 +452,8 @@ function updateWatchButtons() {
   const noRev = !!(currentVideo && currentVideo.noRevenue);
   $("watch-no-revenue").hidden = !noRev;
   $("tip-btn").disabled = true; // 試験運用中は投げ銭無効
-  $("subscribe-btn").disabled = sample || noRev || !live.token() || !live.subs();
-  $("claim-btn").disabled = sample || noRev || !live.pool() || !CFG.rewardSignerUrl;
+  $("subscribe-btn").disabled = true; // 試験運用中は収益機能すべて無効
+  $("claim-btn").disabled = true; // 試験運用中は収益機能すべて無効
   if (noRev) { $("tip-btn").title = "収益を受け取らない設定の動画です"; $("claim-btn").title = "収益を受け取らない設定の動画です"; }
   $("tip-btn").title = "現在、投げ銭は無効です";
   $("claim-btn").title = CFG.rewardSignerUrl ? "" : "報酬署名サービス未設定";
