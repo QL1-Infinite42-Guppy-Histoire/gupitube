@@ -51,6 +51,22 @@ async function fetchNoRevenue(videoId) {
     return await m.noRevenue(BigInt(videoId));
   } catch { return false; }
 }
+const VIDEONAME_ABI = [
+  "function link(uint256,uint256)",
+  "function videoName(uint256) view returns (uint256)",
+  "function videosOfName(uint256) view returns (uint256[])",
+  "function channelOwner(uint256) view returns (address)",
+];
+async function linkVideoToPrimary(videoId) {
+  if (!CFG.contracts.videoName) return false;
+  const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+  const primary = await gn.primaryName(account);
+  if (!primary) return false;
+  const tokenId = await gn.tokenIdOf(primary);
+  const vn = new ethers.Contract(CFG.contracts.videoName, VIDEONAME_ABI, signer);
+  await (await vn.link(BigInt(videoId), tokenId)).wait();
+  return true;
+}
 const SUBS_ABI = [
   "function priceOf(address) view returns (uint256)",
   "function setPrice(uint256)",
@@ -653,6 +669,14 @@ $("up-submit").addEventListener("click", async () => {
       $("up-title").value.trim() || "無題", uri, thumb, selectedDuration
     );
     const receipt = await tx.wait();
+    if (CFG.contracts.videoName) {
+      try {
+        const topic2 = ethers.id("VideoRegistered(uint256,address,string,string)");
+        const log2 = receipt.logs.find((l) => l.topics[0] === topic2);
+        status.textContent = "動画をGupiNameへ紐付け中…署名してください";
+        await linkVideoToPrimary(BigInt(log2.topics[1]));
+      } catch (e) { /* 紐付け失敗でも投稿は完了 */ }
+    }
     if ($("up-no-revenue").checked) {
       if (!CFG.contracts.monetization) {
         status.textContent = "投稿完了。ただし収益オフ設定の契約が未デプロイのため、設定はまだ記録されていません。";
