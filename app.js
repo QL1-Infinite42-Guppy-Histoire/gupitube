@@ -366,6 +366,27 @@ function renderGrid(el, list, opts = {}) {
         } catch (err) { alert(err.shortMessage || err.message); }
       });
       body.appendChild(del);
+      if (CFG.contracts.videoName) {
+        const linkBtn = document.createElement("button");
+        linkBtn.className = "delete-btn";
+        linkBtn.textContent = "GupiNameへ紐付け確認中…";
+        (async () => {
+          const vn = new ethers.Contract(CFG.contracts.videoName, VIDEONAME_ABI, readProvider);
+          const linked = await vn.videoName(BigInt(v.id));
+          linkBtn.textContent = linked === 0n ? "この動画をGupiNameへ紐付ける" : "GupiNameへ紐付け済み";
+          linkBtn.disabled = linked !== 0n;
+        })().catch(() => { linkBtn.textContent = "紐付け状態の取得に失敗"; });
+        linkBtn.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          try {
+            await ensureWriteChain();
+            const ok = await linkVideoToPrimary(BigInt(v.id));
+            showToast(ok ? "紐付けました" : "先にtestGupiNameを取得してください");
+            await loadChannel();
+          } catch (err) { alert(err.shortMessage || err.message); }
+        });
+        body.appendChild(linkBtn);
+      }
       if (CFG.contracts.monetization) {
         const rev = document.createElement("button");
         rev.className = "delete-btn";
