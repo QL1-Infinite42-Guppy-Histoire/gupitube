@@ -722,8 +722,12 @@ $("up-submit").addEventListener("click", async () => {
         const videoId = BigInt(log.topics[1]);
         const m = new ethers.Contract(CFG.contracts.monetization, MONETIZATION_ABI, signer);
         status.textContent = "収益オフ設定を記録中…署名してください";
-        await (await m.setNoRevenue(videoId, true)).wait();
-        status.textContent = "投稿が完了しました（収益を受け取らない設定）。";
+        try {
+          await (await m.setNoRevenue(videoId, true)).wait();
+          status.textContent = "投稿が完了しました（収益を受け取らない設定）。";
+        } catch (e) {
+          status.textContent = "投稿は完了しましたが、収益オフ設定だけ記録できませんでした。チャンネル画面から後で設定できます。";
+        }
       }
     } else {
       status.textContent = "投稿が完了しました。";
