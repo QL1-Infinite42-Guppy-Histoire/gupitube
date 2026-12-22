@@ -17,6 +17,7 @@ window.GUPPYTUBE_CONFIG = {
     gupiName: "0xB2984D1d13eC91339d7999189F317d219Fc80d38", // testGupiName NFT
     monetization: "", // MonetizationRegistry (収益オフ設定) — deploy pending
     videoName: "", // VideoNameRegistry (動画-NFT紐付け) — deploy pending
+    subscriptionsV2: "", // SubscriptionsV2 (NFT単位の購読) — deploy pending
   },
   // Reward signer service base URL (server/reward-signer.mjs).
   // Empty = watch rewards cannot be claimed yet.

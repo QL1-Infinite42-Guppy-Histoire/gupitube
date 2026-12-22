@@ -481,11 +481,24 @@ $("tip-btn").addEventListener("click", async () => {
   if (!input) return;
   try {
     await ensureWriteChain();
+    // チップはチャンネルNFTのデポジット残高へ入る
+    if (!CFG.contracts.videoName) { alert("動画-NFT紐付け契約が未デプロイです"); return; }
+    const vn = new ethers.Contract(CFG.contracts.videoName, VIDEONAME_ABI, readProvider);
+    const tokenId = await vn.videoName(BigInt(currentVideo.id));
+    if (tokenId === 0n) { alert("この動画はまだGupiNameへ紐付けられていません"); return; }
+    const gn = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, readProvider);
+    const uri = await gn.tokenURI(tokenId);
+    const name = JSON.parse(atob(uri.split(",")[1])).name.replace(/^@/, "");
+    const amount = ethers.parseEther(input);
     const token = new ethers.Contract(CFG.contracts.token, TOKEN_ABI, signer);
-    const tx = await token.transfer(currentVideo.creator, ethers.parseEther(input));
+    if ((await token.allowance(account, CFG.contracts.gupiName)) < amount) {
+      await (await token.approve(CFG.contracts.gupiName, amount)).wait();
+    }
+    const gnW = new ethers.Contract(CFG.contracts.gupiName, GUPINAME_ABI, signer);
+    const tx = await gnW.deposit(name, amount);
     banner("投げ銭を送信中… " + tx.hash);
     await tx.wait();
-    banner("投げ銭が完了しました。手数料ゼロで届いています。");
+    banner("投げ銭が完了しました。@" + name + " のデポジット残高に入っています。");
     refreshBalance();
   } catch (e) { alert(e.shortMessage || e.message); }
 });
