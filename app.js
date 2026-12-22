@@ -284,7 +284,7 @@ async function loadVideos() {
     $("home-note").textContent = "レジストリ未デプロイのため、お試し投稿（この端末）とサンプル表示です。";
   } else {
     const registry = new ethers.Contract(CFG.contracts.registry, REGISTRY_ABI, readProvider);
-    const [page, ids] = await registry.getVideos(0, 60);
+    const [page, ids] = await registry.getVideos(0, 24);
     videos = page.map((v, i) => ({
       id: ids[i].toString(), title: v.title, creator: v.creator,
       contentURI: v.contentURI, thumbnailURI: v.thumbnailURI,
@@ -306,7 +306,7 @@ function renderGrid(el, list, opts = {}) {
     const thumbUrl = resolveURI(v.thumbnailURI);
     if (thumbUrl) {
       const img = document.createElement("img");
-      img.src = thumbUrl; img.alt = ""; img.loading = "lazy";
+      img.src = thumbUrl; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
       img.onerror = () => { img.remove(); thumbDiv.textContent = "🐟"; };
       thumbDiv.appendChild(img);
     } else {
@@ -356,7 +356,7 @@ function openWatch(v) {
   $("watch-creator").textContent = v.sample ? "サンプル動画" : "クリエイター: " + shortAddr(v.creator);
   $("watch-date").textContent = v.createdAt ? new Date(v.createdAt * 1000).toLocaleString("ja-JP") : "";
   const player = $("player");
-  player.preload = "auto";
+  player.preload = "metadata";
   player.src = v.contentURI ? resolveURI(v.contentURI) : "";
   player.load();
   // Censorship/failure resistance: on playback error, rotate IPFS gateways.
@@ -646,11 +646,10 @@ async function loadChannel() {
       if (price > 0n) $("ch-price").value = ethers.formatEther(price);
     }
     const ids = await registry.creatorVideoIds(account);
-    const mine = [];
-    for (const id of ids) {
+    const mine = await Promise.all(ids.map(async (id) => {
       const v = await registry.getVideo(id);
-      mine.push({ id: id.toString(), title: v.title, creator: v.creator, contentURI: v.contentURI, thumbnailURI: v.thumbnailURI, durationSec: Number(v.durationSec), createdAt: Number(v.createdAt), hidden: v.hidden });
-    }
+      return { id: id.toString(), title: v.title, creator: v.creator, contentURI: v.contentURI, thumbnailURI: v.thumbnailURI, durationSec: Number(v.durationSec), createdAt: Number(v.createdAt), hidden: v.hidden };
+    }));
     $("channel-count").textContent = "動画 " + mine.filter((v) => !v.hidden).length + " 本";
     renderGrid($("my-videos"), mine.reverse(), { deletable: true });
   } catch (e) { $("ch-status").textContent = e.message; }
@@ -794,15 +793,19 @@ async function loadOwnedNames() {
       logs.push(...chunk);
     }
     const ids = [...new Set(logs.map((l) => l.topics[3]))];
-    let shown = 0;
-    for (const idHex of ids) {
+    const owned = (await Promise.all(ids.map(async (idHex) => {
       const tokenId = BigInt(idHex);
-      let owner;
-      try { owner = await gn.ownerOf(tokenId); } catch { continue; }
-      if (owner.toLowerCase() !== account.toLowerCase()) continue;
-      const uri = await gn.tokenURI(tokenId);
-      const meta = JSON.parse(atob(uri.split(",")[1]));
-      const name = meta.name.replace(/^@/, "");
+      try {
+        const owner = await gn.ownerOf(tokenId);
+        if (owner.toLowerCase() !== account.toLowerCase()) return null;
+        const uri = await gn.tokenURI(tokenId);
+        const meta = JSON.parse(atob(uri.split(",")[1]));
+        return { name: meta.name.replace(/^@/, ""), image: meta.image };
+      } catch { return null; }
+    }))).filter(Boolean);
+    let shown = 0;
+    for (const { name, image } of owned) {
+      const meta = { image };
       const row = document.createElement("div");
       row.className = "owned-row";
       const img = document.createElement("img");
