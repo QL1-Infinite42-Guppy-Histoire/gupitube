@@ -263,3 +263,5 @@ button.danger:hover { background: var(--accent-dark); }
 
 .logo img { height: 40px; width: auto; display: block; }
 @media (max-width: 640px) { .logo img { height: 32px; } }
+
+#test-banner { font-weight: 700; background: #fff7e6; border: 1px solid #f5c542; }

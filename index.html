@@ -7,7 +7,7 @@
 <title>GupiTube — QL1の動画プラットフォーム</title>
 <link rel="icon" type="image/png" href="assets/favicon.png?v=1797905752">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=1797905752">
-<link rel="stylesheet" href="style.css?v=1797905752">
+<link rel="stylesheet" href="style.css?v=1797905856">
 </head>
 <body>
 <header>
@@ -28,7 +28,7 @@
 </header>
 <div id="drawer-backdrop" hidden></div>
 
-<div id="test-banner" class="banner">現在はテスト運用です。testGUPIはテスト用トークンで価値はなく、本物のGUPIは未発行です。投稿とGUPIが関わる操作にはtestGupiNameが必要です（視聴は誰でもできます）。</div>
+<div id="test-banner" class="banner">現在は開発段階で試験運用中です。投げ銭は無効です。testGUPIはテスト用トークンで価値はなく、本物のGUPIは未発行です。投稿とGUPIが関わる操作にはtestGupiNameが必要です（視聴は誰でもできます）。</div>
 <div id="status-banner" class="banner" hidden></div>
 
 <main>
@@ -55,7 +55,8 @@
       </div>
       <div class="watch-actions">
         <span id="watch-reward" class="reward-chip" title="視聴時間に応じて報酬プールから配分されます">視聴報酬: 0 秒</span>
-        <button id="tip-btn">投げ銭</button>
+        <button id="share-btn">シェア</button>
+        <button id="tip-btn" disabled title="現在、投げ銭は無効です">投げ銭（無効）</button>
         <button id="subscribe-btn">月額購読</button>
         <button id="claim-btn">報酬を受け取る</button>
       </div>
@@ -167,7 +168,7 @@
 </footer>
 
 <script defer src="vendor/ethers.umd.min.js"></script>
-<script defer src="config.js?v=1797905752"></script>
-<script defer src="app.js?v=1797905752"></script>
+<script defer src="config.js?v=1797905856"></script>
+<script defer src="app.js?v=1797905856"></script>
 </body>
 </html>

@@ -451,11 +451,11 @@ function updateWatchButtons() {
   const sample = !currentVideo || currentVideo.sample;
   const noRev = !!(currentVideo && currentVideo.noRevenue);
   $("watch-no-revenue").hidden = !noRev;
-  $("tip-btn").disabled = sample || noRev || !live.token();
+  $("tip-btn").disabled = true; // 試験運用中は投げ銭無効
   $("subscribe-btn").disabled = sample || noRev || !live.token() || !live.subs();
   $("claim-btn").disabled = sample || noRev || !live.pool() || !CFG.rewardSignerUrl;
   if (noRev) { $("tip-btn").title = "収益を受け取らない設定の動画です"; $("claim-btn").title = "収益を受け取らない設定の動画です"; }
-  $("tip-btn").title = live.token() ? "" : "トークン未発行";
+  $("tip-btn").title = "現在、投げ銭は無効です";
   $("claim-btn").title = CFG.rewardSignerUrl ? "" : "報酬署名サービス未設定";
 }
 
@@ -519,6 +519,20 @@ $("claim-btn").addEventListener("click", async () => {
     banner(`報酬 ${fmtGuppy(BigInt(data.amount))} を受け取りました。`);
     refreshBalance();
   } catch (e) { alert(e.shortMessage || e.message); banner(""); }
+});
+
+$("share-btn").addEventListener("click", async () => {
+  if (!currentVideo) return;
+  const url = location.origin + location.pathname + "?v=" + currentVideo.id;
+  const data = { title: currentVideo.title + " | GupiTube", url };
+  try {
+    if (navigator.share) { await navigator.share(data); return; }
+    throw new Error("no share api");
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    try { await navigator.clipboard.writeText(url); showToast("リンクをコピーしました"); }
+    catch { prompt("このリンクをコピーしてください", url); }
+  }
 });
 
 // ---------- upload ----------
@@ -916,7 +930,13 @@ $("gn-withdraw").addEventListener("click", () => gnDepositFlow(true));
   if (!live.pool()) missing.push("報酬プール未デプロイ");
   if (!CFG.rewardSignerUrl) missing.push("報酬署名サービス未設定");
   if (missing.length) banner("現在の状態: " + missing.join(" / ") + "。視聴報酬の受け取りは署名サービスの開始後に有効になります。");
-  loadVideos().catch((e) => banner("動画一覧の取得に失敗: " + e.message));
+  loadVideos().then(() => {
+    const vid = new URLSearchParams(location.search).get("v");
+    if (vid !== null) {
+      const found = videos.find((x) => String(x.id) === vid);
+      if (found) openWatch(found);
+    }
+  }).catch((e) => banner("動画一覧の取得に失敗: " + e.message));
   loadTokenPage().catch(() => {});
   loadGupiName().catch(() => {});
 })();
